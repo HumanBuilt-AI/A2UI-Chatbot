@@ -33,6 +33,10 @@ Open [localhost:5178](http://127.0.0.1:5178). No API key or backend is required.
 - `npm run preview` serves the production build.
 - `npm test` runs Playwright with local Chrome. Keep the dev server running in another terminal. Set `URL` to test a different address, `BROWSER=chromium` to use an installed Playwright Chromium or `OUTPUT_DIR` to change the screenshot folder.
 
+## Figma prototype
+
+Open [the Figma prototype](http://127.0.0.1:5178/prototypes/figma/) on the same dev server. It has its own entry point and uses local prompt rules, without calling the chatbot API. The chatbot stays at `/`. Both pages are included in `npm run build`.
+
 ## Play a saved Luna mix
 
 Open **How it works** and choose a mix, or open a link with the dev server running. These use saved plans and run without a key.
