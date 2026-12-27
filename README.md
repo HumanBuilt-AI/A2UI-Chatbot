@@ -49,7 +49,7 @@ Open **How it works** and choose a mix, or open a link with the dev server runni
 
 The opt-in switch resets on reload. When enabled, typed requests, Surprise me and current card values go through [the local server](vite.config.mjs) to OpenAI's Responses API. This uses separately billed API credits. The five category shortcuts, saved mixes, direct manipulation, undo and redo stay local. Luna returns an ordered part list, connections and field changes. [The client](src/plan.ts) validates these against [the catalog](src/catalog.ts) and compiles them into one A2UI surface. On API failure a notice appears and local matching takes over.
 
-The API adapter is intended for local development and preview on loopback only. Static hosting of `dist/` supports the offline experience. A public model-backed deployment would need its own authenticated server with per-user usage controls. Browser tests intercept the model endpoint and use fixtures. Run `npm run test:composition` to exercise all five connections, layout changes, undo, mobile layout, reduced motion and invalid responses.
+The API adapter runs on loopback during local development and preview. On static hosts, [the availability response](public/api/compose) tells the app to use local rules and saved mixes. The Vite middleware takes precedence on the local server. A public model-backed deployment would need its own authenticated server with per-user usage controls. Browser tests intercept the model endpoint and use fixtures. Run `npm run test:composition` to exercise all five connections, layout changes, undo, mobile layout, reduced motion and invalid responses.
 
 ### What Luna can compose
 
