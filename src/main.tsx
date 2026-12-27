@@ -17,6 +17,11 @@ import {
   CornerDownRight,
   ArrowUpRight,
   RotateCcw,
+  Check,
+  ChevronDown,
+  Layers3,
+  Sparkles,
+  Square,
 } from 'lucide-react';
 import { Typeface } from './type';
 import { compose, local, type Composition } from './plan';
@@ -31,8 +36,10 @@ import './style.css';
 import './motion.css';
 import './dashboard.css';
 import './composition.css';
+import './chat.css';
 
-type Version = { recipe: Recipe; prompt: string; reply: string; data: Data };
+type BuildSource = 'local' | 'luna' | 'example';
+type Version = { recipe: Recipe; prompt: string; reply: string; data: Data; source: BuildSource };
 type Turn = { id: string; kind: Kind; versions: Version[]; index: number };
 const prompts = [
   { kind: 'poster', label: 'Make a poster', short: 'Poster', Icon: GalleryVerticalEnd },
@@ -56,16 +63,12 @@ const suggestions = {
   trip: ['Put nature first', 'Keep it cheap', 'More culture'],
 };
 function Mark() {
-  return <img src="/mark.svg" alt="" width="26" height="26" />;
+  return <span className="chat-mark"><Sparkles size={17} aria-hidden="true" /></span>;
 }
 
-const builds = {
-  poster: ['Drawing the artwork', 'Adding mixer controls'],
-  timer: ['Drawing the dial', 'Connecting the countdown'],
-  wheel: ['Placing your choices', 'Connecting the wheel'],
-  trip: ['Mapping your priorities', 'Ranking the cities'],
-  day: ['Laying out the timeline', 'Fitting the stops'],
-};
+const buildLabels = { local: 'Built with local rules', luna: 'Built with Luna', example: 'Example build' };
+const partLabel = (part: string) => part.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+
 function Bubble({ turn: t, chat, replay }: { turn: Turn; chat: Chat; replay: number }) {
   const [step, setStep] = useState(0);
   const v = t.versions[t.index];
@@ -87,25 +90,31 @@ function Bubble({ turn: t, chat, replay }: { turn: Turn; chat: Chat; replay: num
     };
   }, [chat, t.id, replay]);
   const building = step < 2 && t.versions.length === 1;
+  const groups = families(v.recipe);
+  const count = v.recipe.parts.length;
   return (
-    <div className={'reply' + (building ? ' building' : '')}>
+    <div className="assistant-turn">
       <Mark />
-      <div className="words" aria-live="polite">
-        <span
-          key={v.prompt}
-          className="tip"
-          style={{ visibility: building ? 'hidden' : 'visible' }}
-        >
-          {v.reply}
-        </span>
-        {building && (
-          <span key={step} className="build-status">
-            {families(v.recipe).length > 1 ? (step ? 'Connecting the controls' : 'Building ' + v.recipe.name) : builds[t.kind][step]}
-            <i />
-            <i />
-            <i />
-          </span>
-        )}
+      <div className="assistant-copy">
+        <div className="assistant-name">Say / Play</div>
+        <p className="assistant-text">{v.reply}</p>
+        <details className="build-details" key={`${t.index}-${replay}`}>
+          <summary>
+            <span className={building ? 'build-signal is-working' : 'build-signal'}>
+              {building ? <Sparkles size={15} /> : <Check size={15} />}
+            </span>
+            <span role="status">
+              {building ? (step ? 'Connecting controls…' : 'Assembling your card…') : buildLabels[v.source]}
+            </span>
+            <span className="build-count">{count} {count === 1 ? 'component' : 'components'}</span>
+            <ChevronDown size={15} className="build-chevron" />
+          </summary>
+          <ul>
+            <li><Check size={15} /> <span>Selected {groups.map((kind) => headings[kind].toLowerCase()).join(' and ')}</span></li>
+            <li><Layers3 size={15} /> <span>{building && !step ? 'Preparing' : 'Added'} {v.recipe.parts.map(partLabel).join(', ')}</span></li>
+            {!!v.recipe.links.length && <li><Sparkles size={15} /> <span>{building && !step ? 'Preparing' : 'Connected'} {v.recipe.links.length} live {v.recipe.links.length === 1 ? 'link' : 'links'}</span></li>}
+          </ul>
+        </details>
       </div>
     </div>
   );
@@ -121,7 +130,7 @@ function App() {
     const {kind, data, reply} = result;
     const recipe = result.recipe ?? preset(kind,data);
     const prompt = example?.prompt ?? examples.poster;
-    return [{ id:chat.create(recipe,data), kind, index:0, versions:[{recipe,prompt,reply,data}] }];
+    return [{ id:chat.create(recipe,data), kind, index:0, versions:[{recipe,prompt,reply,data,source:'example'}] }];
   });
   const [text, setText] = useState(''),
     [menu, setMenu] = useState(false),
@@ -154,7 +163,7 @@ function App() {
   async function submit(idea?: string) {
     if (!idea && menu && options[selection]) return send(example(options[selection].kind));
     const prompt = idea ?? text.trim();
-    if (!prompt) return;
+    if (!prompt || waiting) return;
     if (
       !model ||
       /^(undo|redo|reset|spin again|start timer|pause timer|resume timer|previous version|next version)$/i.test(
@@ -204,7 +213,7 @@ function App() {
         focusTurn.current = true;
         setMiss(prompt);
         inform(plan);
-      } else send(prompt, latest, plan);
+      } else send(prompt, latest, plan, 'luna');
     } catch (e) {
       if (task.signal.aborted) return;
       const reason =
@@ -252,7 +261,7 @@ function App() {
       });
     }
     const scrollFrame = requestAnimationFrame(reveal);
-    if (!last) return () => cancelAnimationFrame(scrollFrame);
+    if (!last || miss) return () => cancelAnimationFrame(scrollFrame);
     // Keep newly requested font samples or playback controls in view.
     const block = last?.querySelector('.answer');
     const bringIntoView = () => {
@@ -301,7 +310,7 @@ function App() {
     document.addEventListener('pointerdown', dismiss);
     return () => document.removeEventListener('pointerdown', dismiss);
   }, []);
-  function send(input: string, source = latest, plan?: Composition) {
+  function send(input: string, source = latest, plan?: Composition, buildSource: BuildSource = 'local') {
     cancel();
     inform('');
     const prompt = input.trim();
@@ -327,7 +336,7 @@ function App() {
     setMiss('');
     const { kind, data, reply } = result;
     const recipe = result.recipe ?? preset(kind,data);
-    const version = { prompt, data, reply, recipe };
+    const version = { prompt, data, reply, recipe, source: buildSource };
     if (source && result.edit && source === latest) {
       const versions = source.versions.slice(0, source.index + 1);
       versions[source.index] = { ...versions[source.index], data: live! };
@@ -440,55 +449,34 @@ function App() {
   }
   return (
     <>
-      <header>
+      <header className="chat-header">
         <div className="brand">
           <Mark />
           <strong>
             Say <span>/</span> Play
           </strong>
+          <span className="brand-caption">Generative chat</span>
         </div>
-        <button className="new-chat" onClick={clear} aria-label="New chat" title="New chat">
-          <Plus size={19} /><span>New chat</span>
-        </button>
-        <nav aria-label="Example prompts" className="examples">
-          <h2>Try a prompt</h2>
-          {prompts.map(({ kind, Icon, label, short }) => (
-            <button
-              key={kind}
-              aria-label={label}
-              title={example(kind)}
-              aria-current={active === kind ? 'true' : undefined}
-              onClick={() => send(example(kind))}
-            >
-              <Icon size={20} />
-              <span>{label}</span>
-              <small>{short}</small>
-            </button>
-          ))}
-          <button className="surprise" aria-label="Surprise me" onClick={surprise}>
-            <Dices size={20} />
-            <span>{model ? 'Surprise me with Luna' : 'Surprise me'}</span>
-            <small>Surprise</small>
-          </button>
-        </nav>
         <nav className="settings" aria-label="Display and help">
           <Typeface />
           <button onClick={inspect} aria-label="How it works" title="See A2UI messages">
-            <CodeXml size={20} />
-            <span>How it works</span>
+            <CodeXml size={19} />
+          </button>
+          <button className="new-chat" onClick={clear} aria-label="New chat" title="New chat">
+            <Plus size={17} /><span>New chat</span>
           </button>
         </nav>
       </header>
-      <main ref={scroll}>
+      <main ref={scroll} aria-label="Conversation">
         <div className={'thread' + (turns.length <= 1 ? ' single' : '')}>
-          {!turns.length && (
+          {!!turns.length && <div className="thread-label"><span>Conversation</span><i /><span>Interactive canvas</span></div>}
+          {!turns.length && !waiting && !miss && (
             <div className="empty">
               <Mark />
               <h1>
-                Type a thought.
-                <br />
-                Get something you can touch.
+                What should we make?
               </h1>
+              <p>Describe an idea, and watch it turn into something you can play with.</p>
               {prompts.map(({ kind, Icon }) => (
                 <button key={kind} onClick={() => send(example(kind))}>
                   <Icon size={18} />
@@ -514,12 +502,14 @@ function App() {
             const v = t.versions[t.index];
             return (
               <article key={t.id}>
-                <div className="turn-heading">
-                  <div key={v.prompt} className="ask">{v.prompt}</div>
-                  <h1>{v.recipe.name || headings[t.kind]}</h1>
-                </div>
+                <div key={v.prompt} className="ask">{v.prompt}</div>
                 <Bubble turn={t} chat={chat} replay={replay[t.id] || 0} />
                 <div className="answer">
+                  <div className="canvas-heading">
+                    <span className="canvas-icon"><Layers3 size={16} /></span>
+                    <h1>{v.recipe.name || headings[t.kind]}</h1>
+                    <span className="canvas-badge">Interactive</span>
+                  </div>
                   <A2uiSurface key={replay[t.id] || 0} surface={chat.processor.getSurface(t.id)!} />
                   <div className="below">
                     {t.versions.length > 1 && (
@@ -560,7 +550,7 @@ function App() {
                                 composer.current?.focus();
                                 return;
                               }
-                              send(s);
+                              void submit(s);
                             }}
                           >
                             {s}
@@ -590,28 +580,28 @@ function App() {
           {waiting && (
             <div className="pending">
               <div className="ask">{waiting}</div>
-              <div role="status" className="reply building">
+              <div role="status" className="assistant-turn">
                 <Mark />
-                Luna is planning your card…
-                <button
-                  onClick={() => {
-                    cancel();
-                    setText(waiting);
-                  }}
-                >
-                  Cancel
-                </button>
+                <div className="assistant-copy">
+                  <div className="assistant-name">Luna</div>
+                  <div className="build-status">Finding the right components<i /><i /><i /></div>
+                </div>
               </div>
             </div>
           )}
           {miss && (
             <div className="miss">
               <div className="ask">{miss}</div>
-              <div className="reply">
+              <div className="assistant-turn">
                 <Mark />
-                {notice && !notice.includes('local matching')
-                  ? notice
-                  : 'Try a poster, timer, choice wheel or Midwest getaway.'}
+                <div className="assistant-copy">
+                  <div className="assistant-name">Say / Play</div>
+                  <p className="assistant-text" role="status">
+                    {notice && !notice.includes('local matching')
+                      ? notice
+                      : 'Try a poster, timer, choice wheel, day plan, or Midwest getaway.'}
+                  </p>
+                </div>
               </div>
               <div className="follow">
                 {(active ? follow : Object.values(examples)).map((s) => (
@@ -630,7 +620,7 @@ function App() {
                         composer.current?.focus();
                         return;
                       }
-                      send(s);
+                      void submit(s);
                     }}
                   >
                     {s}
@@ -643,6 +633,17 @@ function App() {
       </main>
       <footer>
         <div className="dock">
+          <nav aria-label="Example prompts" className="examples chat-examples">
+            {prompts.map(({ kind, Icon, label, short }) => (
+              <button key={kind} aria-label={label} title={label} onClick={() => send(example(kind))} disabled={!!waiting}>
+                <Icon size={16} />
+                <span>{short}</span>
+              </button>
+            ))}
+            <button className="surprise" aria-label="Surprise me" onClick={surprise} disabled={!!waiting}>
+              <Dices size={16} /><span>Surprise me</span>
+            </button>
+          </nav>
           <div className="composer" onKeyDown={(e) => {
             if (menu && e.key === 'Escape') {
               setMenu(false);
@@ -670,6 +671,7 @@ function App() {
               className="add"
               title="Example prompts"
               aria-label="Example prompts"
+              disabled={!!waiting}
               aria-expanded={menu}
               aria-controls={menu ? 'prompt-menu' : undefined}
               onClick={() => {
@@ -684,9 +686,10 @@ function App() {
               ref={composer}
               rows={1}
               maxLength={400}
-              placeholder={model ? 'Try a drawing wheel linked to a timer…' : active ? 'Ask for a change…' : 'Try / for ideas…'}
+              placeholder={active ? 'Ask for a change or make something new…' : 'Describe something you’d like to make…'}
               aria-label="Message"
               value={text}
+              readOnly={!!waiting}
               onChange={(e) => {
                 setText(e.target.value);
                 setMenu(e.target.value.startsWith('/'));
@@ -711,41 +714,41 @@ function App() {
                 }
               }}
             />
-            <button
-              className="send"
-              disabled={!text.trim()}
-              onClick={() => void submit()}
-              aria-label="Send"
-            >
-              <ArrowUp />
-            </button>
-          </div>
-          <div className="note">
             {available ? (
               <button
                 title="Switch between local rules and GPT-6 Luna for typed messages"
                 aria-label="Use GPT-6 Luna"
                 aria-pressed={model}
                 className="model-toggle"
+                disabled={!!waiting}
                 onClick={() => {
                   cancel();
                   inform('');
                   setModelMode(!model);
                 }}
               >
-                <i />
-                {model ? 'GPT-6 Luna on' : 'Enable GPT-6 Luna'}
+                <Sparkles size={16} />
+                <span>{model ? 'Luna on' : 'Luna'}</span>
+              </button>
+            ) : null}
+            {waiting ? (
+              <button className="send" aria-label="Cancel" title="Stop Luna" onClick={() => {
+                cancel();
+                setText(waiting);
+                composer.current?.focus();
+              }}>
+                <Square size={16} fill="currentColor" />
               </button>
             ) : (
-              'Local demo'
+              <button className="send" disabled={!text.trim()} onClick={() => void submit()} aria-label="Send">
+                <ArrowUp size={21} />
+              </button>
             )}
-            <span>·</span>{' '}
-            {notice.includes('local matching')
-              ? notice
-              : model
-                ? 'Prompts and Surprise use OpenAI'
-                : 'Local rules'}{' '}
-            <span>·</span> A2UI
+          </div>
+          <div className="note" role="status">
+            {notice.includes('local matching') ? notice : model
+              ? 'Luna is on. Typed prompts and Surprise use OpenAI.'
+              : 'Local mode · Examples run in your browser.'}
           </div>
         </div>
       </footer>
@@ -785,7 +788,7 @@ function App() {
                 const result = compose(plan);
                 if (typeof result === 'string') return;
                 dialog.current?.close();
-                send(prompt, latest, result);
+                send(prompt, latest, result, 'example');
               }}>{plan.name}</button>
             ))}
           </div>
