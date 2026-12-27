@@ -776,7 +776,7 @@ function App() {
           {available && (
             <p>
               With GPT-6 Luna on, typed prompts and Surprise me send your request and the current
-              card to OpenAI through the local server. API usage is billed separately. Try
+              card to OpenAI through the Say / Play server. API usage is billed separately. Try
               “Spin for a band name and put the winner on a gig poster.” Each spin updates
               the headline locally.
             </p>

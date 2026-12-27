@@ -48,12 +48,14 @@ Open **How it works** and choose a mix, or open a link with the dev server runni
 ## Optional GPT-6 Luna mode
 
 1. Save an OpenAI project key as `OPENAI_API_KEY` in a local `.env.local` file beside `package.json`. Keep it out of source control. Use the server variable without a `VITE_` prefix.
-2. Restart the local server and select **Enable GPT-6 Luna** below the composer.
+2. Restart the local server and select **Luna** in the composer.
 3. Type “Plan a relaxed day in Kyoto with gardens and a long lunch.” The planner can use a custom location and four suggested stops. Always verify opening hours and travel times.
 
-The opt-in switch resets on reload. When enabled, typed requests, Surprise me and current card values go through [the local server](vite.config.mjs) to OpenAI's Responses API. This uses separately billed API credits. The five category shortcuts, saved mixes, direct manipulation, undo and redo stay local. Luna returns an ordered part list, connections and field changes. [The client](src/plan.ts) validates these against [the catalog](src/catalog.ts) and compiles them into one A2UI surface. On API failure a notice appears and local matching takes over.
+The opt-in switch resets on reload. When enabled, typed requests, Surprise me and current card values go through `/api/compose` to OpenAI's Responses API. This uses separately billed API credits. The five category shortcuts, saved mixes, direct manipulation, undo and redo stay local. Luna returns an ordered part list, connections and field changes. [The client](src/plan.ts) validates these against [the catalog](src/catalog.ts) and compiles them into one A2UI surface. On API failure a notice appears and local matching takes over.
 
-The API adapter runs on loopback during local development and preview. On static hosts, [the availability response](public/api/compose) tells the app to use local rules and saved mixes. The Vite middleware takes precedence on the local server. A public model-backed deployment would need its own authenticated server with per-user usage controls. Browser tests intercept the model endpoint and use fixtures. Run `npm run test:composition` to exercise all five connections, layout changes, undo, mobile layout, reduced motion and invalid responses.
+For production, add `OPENAI_API_KEY` under Vercel's **Settings → Environment Variables** for **Production**, then deploy. [The Vercel function](api/compose.js) reads it on the server. Enable the variable for Preview only if you want previews to use API credits. If the key or function is absent, the chat stays in local mode. The Vite adapter still runs only on loopback.
+
+The function limits request size, output tokens, concurrent calls, and requests per IP and per function instance. Those are not deployment-wide spending caps. Before promoting a public demo, configure a Vercel Firewall rate limit on `POST /api/compose` and review OpenAI project rate limits and usage alerts. Browser tests intercept the model endpoint and use fixtures. Run `npm run test:composition` to exercise all five connections, layout changes, undo, mobile layout, reduced motion and invalid responses.
 
 ### What Luna can compose
 
