@@ -1,0 +1,32 @@
+{
+  "name": "say-play",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5178 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node test.mjs"
+  },
+  "dependencies": {
+    "@a2ui/react": "0.15.0",
+    "@a2ui/web_core": "0.15.0",
+    "@fontsource-variable/dm-sans": "^6.0.0",
+    "@fontsource/anton": "^6.0.1",
+    "@fontsource/space-mono": "^6.0.1",
+    "lucide-react": "^1.96.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "playwright": "1.65.1",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  },
+  "overrides": {
+    "@a2ui/web_core": "0.15.0"
+  }
+}

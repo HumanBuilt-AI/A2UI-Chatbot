@@ -1,0 +1,280 @@
+export type Kind = 'poster' | 'trip' | 'day';
+export type Data = Record<string, number | string>;
+export const examples = {
+  poster: 'Make me a poster for a late-night DJ set',
+  trip: 'Help me pick a weekend getaway',
+  day: 'Plan a perfect day in Chicago',
+};
+export const palettes = [
+  ['Ember', '#ff5423', '#ff387c', '#ac75ff', '#ffcc71'],
+  ['Tidal', '#3feeff', '#395aff', '#ca8cff', '#cefffa'],
+  ['Citrus', '#dfff26', '#51ff9c', '#01bfa2', '#fcffad'],
+  ['Candy', '#ff79ce', '#fb3aff', '#7e66ff', '#ffe2fc'],
+  ['Silver', '#ffffff', '#bcbcbc', '#707070', '#fff'],
+];
+export const shapes = ['Orbit', 'Wave', 'Bloom'];
+export const cities = [
+  {
+    city: 'Chicago',
+    code: 'CHI',
+    spots: ['Coffee in Wicker Park', 'Lakefront Trail', 'Art Institute', 'Dinner in the West Loop'],
+    scores: [55, 100, 72],
+  },
+  {
+    city: 'Marquette',
+    code: 'MQT',
+    spots: ['Coffee downtown', 'Presque Isle Park', 'Maritime Museum', 'Dinner on Third Street'],
+    scores: [100, 47, 61],
+  },
+  {
+    city: 'Milwaukee',
+    code: 'MKE',
+    spots: ['Brunch in Bay View', 'RiverWalk', 'Milwaukee Art Museum', 'Third Ward dinner'],
+    scores: [63, 66, 100],
+  },
+];
+export const names = ['Outdoors', 'Culture', 'Value'];
+export function ranked(d: Data) {
+  return cities
+    .map((c, i) => ({
+      ...c,
+      i,
+      score: Math.round(c.scores.reduce((sum, s, j) => sum + s * Number(d['w' + j]), 0) / 100),
+    }))
+    .sort((a, b) => b.score - a.score);
+}
+export const defaults: Record<Kind, Data> = {
+  poster: {
+    title: 'After Hours',
+    subtitle: 'LATE NIGHT',
+    line: 'DJ SET',
+    from: '22:00',
+    until: '04:00',
+    motion: 0,
+    speed: 1,
+    playing: 0,
+    shape: 0,
+    palette: 0,
+    twist: 58,
+    density: 72,
+  },
+  trip: { w0: 40, w1: 42, w2: 18 },
+  day: { city: 0, start: 540, a: 60, b: 150, c: 150, d: 120 },
+};
+export const keys = ['a', 'b', 'c', 'd'];
+export const durations = (d: Data) => keys.map((k) => Number(d[k]));
+export const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(n, min));
+export function stretch(d: Data, i: number, amount: number) {
+  const times = durations(d);
+  let delta = clamp(amount, 30 - times[i], 480 - 90 - times[i]);
+  for (let j = 1; j < 4 && delta !== 0; j++) {
+    const other = (i + j) % 4,
+      change = Math.min(delta, times[other] - 30);
+    times[other] -= change;
+    times[i] += change;
+    delta -= change;
+  }
+  return { ...d, ...Object.fromEntries(keys.map((k, j) => [k, times[j]])) };
+}
+export function remix(d: Data) {
+  const rand = (n: number) => Math.floor(Math.random() * n);
+  return {
+    ...d,
+    palette: (+d.palette + 1 + rand(4)) % 5,
+    shape: (+d.shape + 1 + rand(2)) % 3,
+    twist: rand(90) + 5,
+    density: rand(70) + 20,
+  };
+}
+export type Result = { kind: Kind; data: Data; edit: boolean; reply: string };
+const tips = {
+  poster: 'Drag the artwork to reshape it, or tell me what to change.',
+  trip: 'Drag the dot toward what matters most. Watch the cities trade places.',
+  day: 'Slide the dividers to stretch a stop. The rest of your day adjusts.',
+};
+export function interpret(input: string, prev?: Kind, live?: Data): Result | undefined {
+  const q = input.trim().toLowerCase();
+  const city = cities.findIndex((c) => q.includes(c.city.toLowerCase()));
+  const poster =
+    /\b(animate|animated|animation|poster[s]?|flyer|dj|album|artwork|graphic|cover|typography|art|design|mix(er)?|visual|gig|print|concert|rave)\b/.test(
+      q,
+    );
+  const day =
+    /\b(itinerary|schedule|plan my saturday|plan my sunday|timetable|day|afternoon|agenda|planner|morning|activities|plan (my|a|the) (time|visit))\b/.test(
+      q,
+    );
+  const trip =
+    /\b(getaway|weekend|vacation|trip|travel|compare|rank|destination|destinations|choose|pick|decision|cities|where (to|should|can)|escape|decide)\b/.test(
+      q,
+    );
+  const explicit: Kind | undefined =
+    poster && !(prev === 'day' && /art (museum|institute)|more (time for )?art/.test(q))
+      ? 'poster'
+      : day
+        ? 'day'
+        : trip
+          ? 'trip'
+          : undefined;
+  const color = [
+    /\bred\b|orange|warm|fire|hot|ember|sunset/,
+    /blue|cool|ocean|tidal|\bice\b|aqua|teal/,
+    /lime|green|citrus|yellow|acid/,
+    /pink|purple|magenta|candy|violet/,
+    /black|white|mono|silver|gray|grey/,
+  ].findIndex((r) => r.test(q));
+  const shape = [
+    /orbit|circle|\brings?\b/,
+    /wav|ribbon|\bflow\b/,
+    /bloom|flower|floral|petal/,
+  ].findIndex((r) => r.test(q));
+  const preference = [
+    /outdoor|nature|hike|hiking|trail|outside|scenery|park|lake|beach/,
+    /culture|museum|nightlife|gallery|galleries|music/,
+    /budget|value|cheap|money|afford|cost|save money|price/,
+  ].findIndex((r) => r.test(q));
+  const kind =
+    explicit ??
+    (color >= 0 || shape >= 0
+      ? 'poster'
+      : city >= 0
+        ? 'day'
+        : preference >= 0 && prev !== 'day'
+          ? 'trip'
+          : prev);
+  if (!kind) return;
+  if (
+    kind === 'day' &&
+    city < 0 &&
+    /\b(?:day|visit|itinerary|afternoon|morning) (?:in|around|for) [a-z]+/.test(q) &&
+    !/ for (?:me|us|the)\b/.test(q)
+  )
+    return;
+  const tripPoster =
+    (prev === 'trip' || prev === 'day') && /\b(this|it|trip|travel|city|there)\b/.test(q);
+  const edit =
+    kind === prev &&
+    !!live &&
+    !/\b(new|fresh|another poster)\b/.test(q) &&
+    input !== examples[kind] &&
+    !(kind === 'day' && city >= 0 && city !== live.city);
+  let data = { ...(edit ? live : defaults[kind]) };
+  let reply = tips[kind],
+    changed = false;
+  const reset = /\b(reset|start over|original)\b/.test(q);
+  if (reset && edit)
+    return {
+      kind,
+      edit,
+      data: { ...defaults[kind], ...(kind === 'day' ? { city: data.city } : {}) },
+      reply: 'Back to the original settings.',
+    };
+  if (kind === 'poster') {
+    const title = input.match(
+      /(?:call (?:it|this)|titled|called|rename (?:it )?(?:to )?|title(?: it| to)?|named)\s+["“']?(.+?)["”'.!]*$/i,
+    )?.[1];
+    if (title) data.title = title.trim().slice(0, 26);
+    else if (city >= 0) data.title = cities[city].city;
+    else if (prev === 'day' && live && tripPoster) data.title = cities[+live.city].city;
+    else if (prev === 'trip' && live && tripPoster) data.title = ranked(live)[0].city;
+    else if (/jazz/.test(q)) data.title = 'Blue Note';
+    else if (/disco/.test(q)) data.title = 'Disco Fever';
+    if (!edit && (city >= 0 || tripPoster)) {
+      const start = prev === 'day' && live ? +live.start : 540;
+      const clock = (t: number) =>
+        String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+      Object.assign(data, {
+        subtitle: 'MIDWEST',
+        line: 'DAY TRIP',
+        from: clock(start),
+        until: clock(start + 480),
+      });
+    }
+    if (/remix|surprise|random|shuffle|different/.test(q)) data = remix(data);
+    if (color >= 0) data.palette = color;
+    if (shape >= 0) data.shape = shape;
+    if (/minimal|less busy|quieter|simpl|calm|clean|sparse/.test(q)) {
+      data.density = 18;
+      data.twist = 12;
+    } else if (/wild|loud|crazy|busy|chaos|intense|bold/.test(q)) {
+      data.density = 97;
+      data.twist = 94;
+    }
+    for (const k of ['density', 'twist']) {
+      const value = q.match(new RegExp(k + '(?: to| at| of)? +([0-9]+)'))?.[1];
+      if (value) data[k] = clamp(+value, 0, 100);
+      else if (q.includes(k) || (k === 'density' && /lines|dense/.test(q)))
+        data[k] = clamp(+data[k] + (/less|lower|fewer|reduce/.test(q) ? -22 : 22), 0, 100);
+    }
+    if (edit)
+      reply = title
+        ? 'I changed the title.'
+        : palettes[+data.palette][0] +
+          ' palette, ' +
+          shapes[+data.shape].toLowerCase() +
+          ' form. Drag to fine-tune it.';
+    if (/animate|animation|motion|move|play|faster|slower|bring it to life|make it spin/.test(q)) {
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      data.motion = 1;
+      data.playing = reduced && !live?.playing ? 0 : 1;
+      if (q.includes('faster')) data.speed = 2;
+      if (q.includes('slower')) data.speed = 0.5;
+      reply = data.playing
+        ? 'I added playback controls. Pause on a frame to save it.'
+        : 'Press Play to start the animation.';
+    }
+    if (/pause|stop/.test(q) && data.motion) {
+      data.playing = 0;
+      reply = 'Paused. You can save this frame.';
+    }
+    if (/remove motion|make it still|static/.test(q)) {
+      data.motion = 0;
+      data.playing = 0;
+      reply = 'Back to a still poster.';
+    }
+  } else if (kind === 'trip') {
+    if (preference >= 0) for (let j = 0; j < 3; j++) data['w' + j] = preference === j ? 80 : 10;
+    if (/equal|balance|even/.test(q)) Object.assign(data, { w0: 33, w1: 34, w2: 33 });
+    if (edit) reply = ranked(data)[0].city + ' takes the top spot with these priorities.';
+  } else {
+    if (city >= 0) data.city = city;
+    else if (prev === 'trip' && live) data.city = ranked(live)[0].i;
+    const at = q.match(/\b(?:start|begin|from|at)\b\D{0,9}(\d{1,2})(?::(\d\d))?\s*(am|pm)?/);
+    if (at)
+      data.start = clamp(
+        ((+at[1] % 12) + (at[3] === 'pm' || +at[1] >= 12 ? 12 : 0)) * 60 +
+          Math.min(59, +(at[2] || 0)),
+        360,
+        900,
+      );
+    else if (/later|sleep in/.test(q)) data.start = Math.min(900, +data.start + 60);
+    else if (/earl/.test(q)) data.start = Math.max(360, +data.start - 60);
+    const stop = /coffee|brunch|breakfast/.test(q)
+      ? 0
+      : /dinner|\beat\b|food|meal/.test(q)
+        ? 3
+        : preference === 0
+          ? 1
+          : preference === 1 || /\bart\b/.test(q)
+            ? 2
+            : -1;
+    if (stop >= 0) {
+      const num = q.match(/(\d+(?:\.\d+)?)\s*(min|hour|hr|h\b)/);
+      const minutes = num
+        ? Math.round((+num[1] * (num[2] === 'min' ? 1 : 60)) / 15) * 15
+        : /half/.test(q)
+          ? 30
+          : /two hours/.test(q)
+            ? 120
+            : 60;
+      data = stretch(data, stop, /less|shorter|cut|reduce/.test(q) ? -minutes : minutes);
+    }
+    if (edit) reply = 'I moved the stops around to keep your day at eight hours.';
+  }
+  changed = Object.keys(data).some((k) => data[k] !== live?.[k]);
+  if (!changed && edit && !explicit) {
+    if (preference < 0 && color < 0 && shape < 0) return;
+    reply = 'That setting is already in place.';
+  }
+  if (!explicit && !edit && color < 0 && shape < 0 && city < 0 && preference < 0) return;
+  return { kind, data, edit, reply };
+}
