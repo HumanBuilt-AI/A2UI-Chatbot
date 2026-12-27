@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 import { strict as assert } from 'node:assert';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 const out = process.env.OUTPUT_DIR || '/tmp/genui-preview';
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ channel: process.env.BROWSER || 'chrome' });
@@ -15,10 +15,25 @@ try {
   page.on('console', (m) => {
     if (['error', 'warning'].includes(m.type())) console.log(m.type(), m.text().slice(0, 500));
   });
+  const plan = process.env.SAMPLE_PLAN
+    ? JSON.parse(await readFile(process.env.SAMPLE_PLAN, 'utf8'))
+    : {
+        kind: 'day',
+        edit: false,
+        reply: 'A day in Kyoto.',
+        changes: [
+          { field: 'place', value: 'Kyoto' },
+          { field: 'stops', value: 'Tea|Gardens|Lunch|Shopping' },
+        ],
+      };
+  await page.route('**/api/compose', (route) =>
+    route.fulfill({ json: route.request().method() === 'GET' ? { available: true } : plan }),
+  );
   await page.goto(process.env.URL || 'http://127.0.0.1:5178/', { waitUntil: 'networkidle' });
   const shot = async (name) => {
     await page.evaluate(() => document.fonts.ready);
-    await page.waitForTimeout(450);
+    await page.waitForTimeout(1120);
+    await page.evaluate(() => document.activeElement?.blur());
     await page.screenshot({ path: out + '/' + name + '.png' });
   };
   console.log((await page.locator('body').innerText()).slice(0, 500));
@@ -26,7 +41,7 @@ try {
   const button = (name) => page.getByRole('button', { name, exact: true }).last();
   const click = (name) => button(name).click();
   const type = async (q) => {
-    const f = page.getByRole('textbox');
+    const f = page.getByRole('textbox', { name: 'Message' });
     await f.fill(q);
     await f.press('Enter');
   };
@@ -49,6 +64,10 @@ try {
   await page.evaluate(() => document.activeElement.blur());
   await shot('mobile');
   await page.setViewportSize({ width: 1366, height: 860 });
+  await click('Replay build');
+  await verify('.assembling');
+  await verify('.tools');
+  await page.waitForTimeout(650);
   await drag(page.locator('canvas'), 0.6, 0.5, 0.35, 0.6);
   const dragged = await live();
   assert.equal(dragged.twist, 35);
@@ -167,6 +186,54 @@ try {
   await click('New chat');
   await click('Restore last chat');
   await verify('.poster');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1366, height: 940 });
+  await click('New chat');
+  await type('Show fonts for Velvet Radio');
+  await verify('.sampler');
+  await click('Fraunces');
+  assert.equal((await live()).face, 1);
+  await shot('sampler');
+  await click('Interface fonts');
+  await click('Space Grotesk');
+  await shot('fonts');
+  await page.keyboard.press('Escape');
+  await click('Close poster fonts');
+  await page.locator('.sampler').waitFor({ state: 'detached' });
+  await type('I have 17 minutes to focus');
+  await verify('.timing');
+  assert.equal((await live()).seconds, 1020);
+  await shot('timer');
+  await click('Start');
+  await page.waitForTimeout(1100);
+  await click('Pause');
+  assert.ok((await live()).left < 1020);
+  await type('Choose between Paris, Rome and Lisbon');
+  await verify('.picking');
+  assert.equal((await live()).choices, 'Paris|Rome|Lisbon');
+  await shot('wheel');
+  await click('Spin the wheel');
+  await verify('button:has-text("Spin again"):enabled');
+  await page.waitForTimeout(2000);
+  assert.ok((await live()).angle > 0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot('mobile-wheel');
+  assert.ok((await page.locator('.wheel-graphic').last().boundingBox()).width >= 200);
+  await type('A 7 minute stretch timer');
+  await shot('mobile-timer');
+  await type('Show fonts for Night Swim');
+  await shot('mobile-sampler');
+  await click('New chat');
+  await click('Use GPT-6 Luna');
+  await type('Give me a relaxed day in Kyoto with an emphasis on gardens and lunch.');
+  await verify('.day');
+  assert.equal((await live()).place, 'Kyoto');
+  await shot('kyoto');
+  await page.route('**/api/compose', (route) => route.fulfill({ status: 429, json: {} }));
+  await type('Make a timer for 7 minutes');
+  await verify('.timing');
+  assert.equal((await live()).seconds, 420);
+  assert.ok((await page.locator('.note').innerText()).includes('local matching'));
   assert.equal(errors.length, 0);
   console.log('All tests passed');
 } finally {

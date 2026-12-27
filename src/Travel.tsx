@@ -17,7 +17,8 @@ import { cities, ranked, names, clamp, durations, keys, stretch, type Data } fro
 type Bound<K extends string> = Record<K, number> &
   Record<`set${Capitalize<K>}`, (v: number) => void>;
 type Weights = Bound<'w0' | 'w1' | 'w2'>;
-type Day = Bound<'city' | 'start' | 'a' | 'b' | 'c' | 'd'>;
+type Day = Bound<'city' | 'start' | 'a' | 'b' | 'c' | 'd'> & { place: string; stops: string };
+const labels = (p: Day) => (p.stops ? p.stops.split('|') : cities[p.city].spots);
 const points = [
   [150, 46],
   [40, 218],
@@ -150,7 +151,7 @@ export function Timeline({ props: p }: { props: Day }) {
     <div className="schedule">
       <div className="between">
         <div className="title">
-          <Sun size={21} />A day in {cities[p.city].city}
+          <Sun size={21} />A day in {p.place || cities[p.city].city}
         </div>
         <small>8 HOURS</small>
       </div>
@@ -182,7 +183,7 @@ export function Timeline({ props: p }: { props: Day }) {
             {i < 3 && (
               <button
                 role="slider"
-                aria-label={'Adjust ' + cities[p.city].spots[i]}
+                aria-label={'Adjust ' + labels(p)[i]}
                 aria-valuemin={30}
                 aria-valuemax={n + times[i + 1] - 30}
                 aria-valuenow={n}
@@ -230,7 +231,7 @@ export function Stops({ props: p }: { props: Day & { action: () => void } }) {
   return (
     <div className="stops">
       {[Coffee, Trees, Landmark, Utensils].map((Icon, i) => {
-        const label = cities[p.city].spots[i];
+        const label = labels(p)[i];
         return (
           <div className="stop" key={i}>
             <Icon size={18} color={colors[i]} />

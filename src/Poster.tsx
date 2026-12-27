@@ -1,5 +1,6 @@
 import { createContext, useContext, useRef, useEffect, useState, type PointerEvent } from 'react';
 import {
+  CaseSensitive,
   Play,
   Pause,
   Download,
@@ -12,8 +13,11 @@ import {
 } from 'lucide-react';
 import { clamp, palettes, shapes, remix, type Data } from './model';
 
+import { displayFont } from './type';
 export const Phase = createContext({ current: 0 });
 type Art = {
+  face: number;
+  fonts: number;
   motion: number;
   playing: number;
   speed: number;
@@ -31,7 +35,7 @@ type Setters = { [K in keyof Art as `set${Capitalize<K>}`]: (v: Art[K]) => void 
 type Controls = Art & Setters;
 
 // Draw at poster coordinates. Both the preview and the export use this path.
-function paint(c: HTMLCanvasElement, p: Art, phase = 0) {
+function paint(c: HTMLCanvasElement, p: Art, phase = 0, progress = 1) {
   const g = c.getContext('2d')!,
     colors = palettes[p.palette].slice(1);
   const { sin, cos, PI } = Math,
@@ -50,12 +54,19 @@ function paint(c: HTMLCanvasElement, p: Art, phase = 0) {
   }
   type(p.line === 'DAY TRIP' ? 'TRAVEL SERIES' : 'SOUND SERIES', 19, 24, 11);
   type('Nº  01', 381, 24, 11, 'right');
-  g.font = '103px Anton';
+  g.font = displayFont(p.face);
   g.textAlign = 'left';
-  const title = p.title.toUpperCase();
+  const title = (p.title.trim() || 'Aa').toUpperCase();
+  const m = g.measureText(title);
+  const height = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+  const scale = Math.min(
+    88 / Math.max(1, height),
+    1.35,
+    ((p.face === 0 ? 2.2 : 1.55) * 364) / Math.max(1, m.width),
+  );
   g.save();
-  g.translate(18, 123);
-  g.scale(364 / g.measureText(title).width, 1);
+  g.translate(18, 79 + ((m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) * scale) / 2);
+  g.scale(364 / Math.max(1, m.width), scale);
   g.fillText(title, 0, 0);
   g.restore();
   g.save();
@@ -69,7 +80,7 @@ function paint(c: HTMLCanvasElement, p: Art, phase = 0) {
   );
   g.strokeStyle = grad;
   g.lineWidth = 1.6;
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < Math.ceil(count * progress); i++) {
     const f = i / (count - 1),
       angle = f * tau;
     g.beginPath();
@@ -129,32 +140,51 @@ function paint(c: HTMLCanvasElement, p: Art, phase = 0) {
 export function Artwork({ props: p }: { props: Controls }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const phase = useContext(Phase);
+  const start = useRef(performance.now());
+  const lastArt = useRef('');
   useEffect(() => {
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const art = [p.shape, p.palette, p.face, p.title].join('/');
+    if (lastArt.current && lastArt.current !== art && !reduced && ref.current) {
+      ref.current.animate([{ opacity: 0.72 }, { opacity: 1 }], {
+        duration: 240,
+        easing: 'ease-out',
+      });
+    }
+    lastArt.current = art;
     let active = true;
     if (!p.motion) phase.current = 0;
     const render = () => {
-      if (active && ref.current) paint(ref.current, p, phase.current);
+      if (active && ref.current) {
+        const fraction = reduced ? 1 : Math.min(1, (performance.now() - start.current) / 820);
+        paint(ref.current, p, phase.current, 1 - (1 - fraction) ** 2);
+      }
     };
     render();
     let frame = 0,
       last = performance.now();
     function tick(now: number) {
-      if (now - last >= 1000 / 32) {
+      if (p.motion && p.playing) {
         phase.current =
           (phase.current + Math.min(now - last, 80) * 0.0012 * p.speed) % (2 * Math.PI);
-        render();
         last = now;
       }
-      frame = requestAnimationFrame(tick);
+      render();
+      if ((p.motion && p.playing) || (!reduced && now - start.current < 820))
+        frame = requestAnimationFrame(tick);
     }
     const observer = new IntersectionObserver(([entry]) => {
       cancelAnimationFrame(frame);
-      if (active && entry.isIntersecting && p.motion && p.playing)
+      if (
+        active &&
+        entry.isIntersecting &&
+        ((p.motion && p.playing) || (!reduced && performance.now() - start.current < 820))
+      )
         frame = requestAnimationFrame(tick);
     });
     observer.observe(ref.current!);
     Promise.all([
-      document.fonts.load('103px Anton'),
+      document.fonts.load(displayFont(p.face)),
       document.fonts.load('13px "Space Mono"'),
     ]).then(render);
     return () => {
@@ -186,10 +216,11 @@ export function Artwork({ props: p }: { props: Controls }) {
   );
 }
 
-export function PosterTools({ props: p }: { props: Controls }) {
+export function PosterTools({ props: p }: { props: Controls & { action: () => void } }) {
   const [saved, setSaved] = useState(false);
   const phase = useContext(Phase);
   async function save() {
+    await document.fonts.load(displayFont(p.face));
     await document.fonts.ready;
     const c = document.createElement('canvas');
     c.width = 1600;
@@ -214,6 +245,15 @@ export function PosterTools({ props: p }: { props: Controls }) {
       <div className="title">
         <SlidersHorizontal size={18} />
         Poster mixer
+        <button
+          className="poster-type"
+          aria-label="Poster fonts"
+          title="Poster fonts"
+          aria-expanded={!!p.fonts}
+          onClick={() => p.action()}
+        >
+          <CaseSensitive size={21} />
+        </button>
       </div>
       <div className="seg">
         {[Orbit, Waves, Flower].map((Icon, i) => (
