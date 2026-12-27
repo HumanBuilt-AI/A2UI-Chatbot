@@ -1,4 +1,5 @@
 import { defineConfig, loadEnv } from 'vite';
+import tailwindcss from '@tailwindcss/vite';
 import { z } from 'zod';
 import { parts, links, fields } from './src/catalog.ts';
 
@@ -118,8 +119,14 @@ function install(key) {
 export default defineConfig(({ mode }) => {
   const serve = install(loadEnv(mode, process.cwd(), 'OPENAI_API_KEY').OPENAI_API_KEY?.trim());
   return {
+    build: {
+      rollupOptions: {
+        input: ['index.html', 'prototypes/figma/index.html'],
+      },
+    },
     plugins: [
       { name: 'local-card-planner', configureServer: serve, configurePreviewServer: serve },
+      tailwindcss(),
     ],
   };
 });

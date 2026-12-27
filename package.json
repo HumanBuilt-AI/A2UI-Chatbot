@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5178 --strictPort",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && tsc --noEmit -p prototypes/figma/tsconfig.json && vite build",
     "preview": "vite preview",
     "test": "node test.mjs",
     "test:composition": "node tests/composition.mjs"
@@ -27,9 +27,11 @@
     "zod": "3.25.76"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "playwright": "1.65.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "5.9.3",
     "vite": "7.3.8"
   },
