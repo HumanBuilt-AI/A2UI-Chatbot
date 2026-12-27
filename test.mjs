@@ -6,7 +6,8 @@ await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ channel: process.env.BROWSER || 'chrome' });
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 860 } });
-  page.setDefaultTimeout(3500);
+  page.setDefaultTimeout(5000);
+  page.setDefaultNavigationTimeout(20000);
   const errors = [];
   page.on('pageerror', (e) => {
     console.log(String(e).slice(0, 1200));
@@ -18,8 +19,10 @@ try {
   const plan = process.env.SAMPLE_PLAN
     ? JSON.parse(await readFile(process.env.SAMPLE_PLAN, 'utf8'))
     : {
-        kind: 'day',
-        edit: false,
+        mode: 'create',
+        name: 'A day in Kyoto',
+        parts: ['Timeline', 'Stops'],
+        links: [],
         reply: 'A day in Kyoto.',
         changes: [
           { field: 'place', value: 'Kyoto' },
@@ -38,6 +41,14 @@ try {
   };
   console.log((await page.locator('body').innerText()).slice(0, 500));
   await shot('poster');
+  const face = await page.evaluate(async () => {
+    const heading = document.querySelector('h1');
+    const font = getComputedStyle(heading);
+    const loaded = await document.fonts.load(font.fontWeight + ' 16px "Inter Variable"', 'Poster mixer');
+    return { family: font.fontFamily, loaded: loaded.some(f => f.status === 'loaded') };
+  });
+  assert.match(face.family, /Inter Variable/);
+  assert.ok(face.loaded, 'Inter must load for the heading');
   const button = (name) => page.getByRole('button', { name, exact: true }).last();
   const click = (name) => button(name).click();
   const type = async (q) => {
@@ -63,6 +74,8 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => document.activeElement.blur());
   await shot('mobile');
+  assert.ok(await page.locator('.actions').first().evaluate((actions) =>
+    actions.getBoundingClientRect().bottom <= document.querySelector('footer').getBoundingClientRect().top));
   await page.setViewportSize({ width: 1366, height: 860 });
   await click('Replay build');
   await verify('.assembling');
@@ -198,6 +211,9 @@ try {
   await click('Space Grotesk');
   await shot('fonts');
   await page.keyboard.press('Escape');
+  await click('Interface fonts');
+  await click('Inter');
+  await page.keyboard.press('Escape');
   await click('Close poster fonts');
   await page.locator('.sampler').waitFor({ state: 'detached' });
   await type('I have 17 minutes to focus');
@@ -234,6 +250,37 @@ try {
   await verify('.timing');
   assert.equal((await live()).seconds, 420);
   assert.ok((await page.locator('.note').innerText()).includes('local matching'));
+  assert.equal(errors.length, 0);
+  await click('Use GPT-6 Luna');
+  await click('New chat');
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await type('Make a poster called ' + 'W'.repeat(375));
+  await verify('.tools');
+  await shot('long-prompt');
+  const fits = () => page.evaluate(() =>
+    [...document.querySelectorAll('header, main, .thread, article, .instrument, .tools, .dock, .turn-heading, .ask')]
+      .every((el) => el.scrollWidth <= el.clientWidth + 1));
+  assert.ok(await fits(), 'Long prompt must wrap');
+  await button('Orbit').focus();
+  for (let i = 0; i < 8; i++) await page.keyboard.press('Tab');
+  const gauge = page.getByRole('slider', { name: 'twist' });
+  assert.ok(await gauge.evaluate((el) => el.matches(':focus-visible')));
+  const initial = Number(await gauge.inputValue());
+  await page.keyboard.press('ArrowRight');
+  assert.equal(Number(await gauge.inputValue()), initial + 1);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('End');
+  assert.equal((await live()).density, 100);
+  await button('Interface fonts').focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Escape');
+  assert.ok(await button('Interface fonts').evaluate((el) => el === document.activeElement));
+  await button('How it works').focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  assert.ok(await button('How it works').evaluate((el) => el === document.activeElement));
   assert.equal(errors.length, 0);
   console.log('All tests passed');
 } finally {

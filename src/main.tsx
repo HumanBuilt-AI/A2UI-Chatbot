@@ -6,38 +6,48 @@ import {
   Timer,
   Disc3,
   Dices,
-  SquarePen,
+  CalendarDays,
+  GalleryVerticalEnd,
   CodeXml,
   ChevronLeft,
   ChevronRight,
   X,
   Plus,
-  Clock3,
   Map,
-  ScanLine,
   CornerDownRight,
   ArrowUpRight,
   RotateCcw,
 } from 'lucide-react';
 import { Typeface } from './type';
-import { compose } from './plan';
+import { compose, local, type Composition } from './plan';
+import { preset, family, families, type Recipe } from './catalog';
 import { Chat } from './surfaces';
-import { examples, interpret, ranked, type Kind, type Data, type Result } from './model';
+import saved from './saved.json';
+import { examples, interpret, ranked, type Kind, type Data } from './model';
 import '@fontsource-variable/dm-sans';
 import '@fontsource/space-mono/latin-400.css';
 import '@fontsource/anton/latin.css';
 import './style.css';
 import './motion.css';
+import './dashboard.css';
+import './composition.css';
 
-type Version = { prompt: string; reply: string; data: Data };
+type Version = { recipe: Recipe; prompt: string; reply: string; data: Data };
 type Turn = { id: string; kind: Kind; versions: Version[]; index: number };
 const prompts = [
-  { kind: 'poster', label: 'Make a poster', Icon: ScanLine },
-  { kind: 'day', label: 'Plan my day', Icon: Clock3 },
-  { kind: 'trip', label: 'Pick a getaway', Icon: Map },
-  { kind: 'timer', label: 'Focus timer', Icon: Timer },
-  { kind: 'wheel', label: 'Spin a wheel', Icon: Disc3 },
+  { kind: 'poster', label: 'Make a poster', short: 'Poster', Icon: GalleryVerticalEnd },
+  { kind: 'day', label: 'Plan my day', short: 'Day', Icon: CalendarDays },
+  { kind: 'trip', label: 'Pick a getaway', short: 'Trip', Icon: Map },
+  { kind: 'timer', label: 'Focus timer', short: 'Timer', Icon: Timer },
+  { kind: 'wheel', label: 'Spin a wheel', short: 'Wheel', Icon: Disc3 },
 ] as const;
+const headings = {
+  poster: 'Poster mixer',
+  day: 'Day planner',
+  trip: 'Weekend picks',
+  timer: 'Focus timer',
+  wheel: 'Choice wheel',
+};
 const suggestions = {
   timer: ['Add 5 minutes', 'Reset timer', 'Start timer'],
   wheel: ['Spin again', 'Add an option', 'Reset wheel'],
@@ -90,7 +100,7 @@ function Bubble({ turn: t, chat, replay }: { turn: Turn; chat: Chat; replay: num
         </span>
         {building && (
           <span key={step} className="build-status">
-            {builds[t.kind][step]}
+            {families(v.recipe).length > 1 ? (step ? 'Connecting the controls' : 'Building ' + v.recipe.name) : builds[t.kind][step]}
             <i />
             <i />
             <i />
@@ -104,16 +114,14 @@ function App() {
   const action = useRef((_: string, __: string) => {});
   const [chat] = useState(() => new Chat((e) => action.current(e.name, e.surfaceId)));
   const [turns, setTurns] = useState<Turn[]>(() => {
-    const v = interpret(examples.poster)!;
-    const id = chat.create('poster', v.data);
-    return [
-      {
-        id,
-        kind: 'poster',
-        index: 0,
-        versions: [{ prompt: examples.poster, reply: v.reply, data: v.data }],
-      },
-    ];
+    const id = new URLSearchParams(location.search).get('mix');
+    const example = saved.find(item => item.id === id);
+    const result: Composition | string = example ? compose(example.plan) : interpret(examples.poster)!;
+    if (typeof result === 'string') return [];
+    const {kind, data, reply} = result;
+    const recipe = result.recipe ?? preset(kind,data);
+    const prompt = example?.prompt ?? examples.poster;
+    return [{ id:chat.create(recipe,data), kind, index:0, versions:[{recipe,prompt,reply,data}] }];
   });
   const [text, setText] = useState(''),
     [menu, setMenu] = useState(false),
@@ -143,9 +151,9 @@ function App() {
         behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
       });
   }, [waiting]);
-  async function submit() {
-    if (menu && options[selection]) return send(example(options[selection].kind));
-    const prompt = text.trim();
+  async function submit(idea?: string) {
+    if (!idea && menu && options[selection]) return send(example(options[selection].kind));
+    const prompt = idea ?? text.trim();
     if (!prompt) return;
     if (
       !model ||
@@ -169,7 +177,7 @@ function App() {
         signal: task.signal,
         body: JSON.stringify({
           prompt,
-          kind: active,
+          recipe: current,
           data: latest ? chat.read(latest.id) : undefined,
         }),
       });
@@ -183,7 +191,15 @@ function App() {
               ? 'Request limit reached'
               : 'Luna unavailable',
         );
-      const plan = compose(json, active, latest ? chat.read(latest.id) : undefined);
+      let plan;
+      try {
+        plan = compose(json, current, latest ? chat.read(latest.id) : undefined);
+      } catch {
+        focusTurn.current = true;
+        setMiss(prompt);
+        inform('Luna returned an invalid combination. Try describing how the parts should interact.');
+        return;
+      }
       if (typeof plan === 'string') {
         focusTurn.current = true;
         setMiss(prompt);
@@ -208,6 +224,7 @@ function App() {
     composer = useRef<HTMLTextAreaElement>(null);
   const latest = turns.at(-1);
   const active = latest?.kind;
+  const current = latest?.versions[latest.index].recipe;
   const slash = text.startsWith('/');
   const options = prompts.filter(
     (o) =>
@@ -236,10 +253,11 @@ function App() {
     }
     const scrollFrame = requestAnimationFrame(reveal);
     if (!last) return () => cancelAnimationFrame(scrollFrame);
-    // Keep the newly requested font samples in view on small screens.
+    // Keep newly requested font samples or playback controls in view.
     const block = last?.querySelector('.answer');
     const bringIntoView = () => {
-      const sampler = block?.querySelector('.sampler');
+      if (block?.querySelector('.mix')) return;
+      const sampler = block?.querySelector('.sampler, .playback');
       if (sampler && sampler.getBoundingClientRect().bottom > el.getBoundingClientRect().bottom) {
         sampler.scrollIntoView({
           block: 'end',
@@ -249,12 +267,12 @@ function App() {
     };
     // A2UI mounts children after the host. Keep the new turn in view while it settles.
     const observer = new ResizeObserver(() => {
-      if (block?.querySelector('.sampler')) bringIntoView();
-      else if (el.scrollHeight < last.offsetTop + el.clientHeight - 12) reveal();
+      if (block?.querySelector('.sampler, .playback')) bringIntoView();
+      else if (el.scrollTop < last.offsetTop - 13) reveal();
     });
     observer.observe(block || last);
     function settle() {
-      if (!last || miss || block?.querySelector('.sampler')) return;
+      if (!last || miss || block?.querySelector('.sampler, .playback')) return;
       if (last.getBoundingClientRect().top > el.getBoundingClientRect().top + 60) reveal();
     }
     const settleTimer = setTimeout(settle, 520);
@@ -283,7 +301,7 @@ function App() {
     document.addEventListener('pointerdown', dismiss);
     return () => document.removeEventListener('pointerdown', dismiss);
   }, []);
-  function send(input: string, source = latest, plan?: Result) {
+  function send(input: string, source = latest, plan?: Composition) {
     cancel();
     inform('');
     const prompt = input.trim();
@@ -299,7 +317,7 @@ function App() {
       }
     }
     const live = source ? chat.read(source.id) : undefined;
-    const result = plan ?? interpret(prompt, source?.kind, live);
+    const result = plan ?? local(prompt,source?.versions[source.index].recipe,live);
     focusTurn.current = true;
     if (!result) {
       setMiss(prompt);
@@ -308,45 +326,51 @@ function App() {
     }
     setMiss('');
     const { kind, data, reply } = result;
-    const version = { prompt, data, reply };
+    const recipe = result.recipe ?? preset(kind,data);
+    const version = { prompt, data, reply, recipe };
     if (source && result.edit && source === latest) {
       const versions = source.versions.slice(0, source.index + 1);
       versions[source.index] = { ...versions[source.index], data: live! };
-      chat.update(source.id, data);
+      chat.update(source.id, data, recipe);
       setTurns([
         ...turns.slice(0, -1),
-        { ...source, index: versions.length, versions: [...versions, version] },
+        { ...source, kind, index: versions.length, versions: [...versions, version] },
       ]);
     } else {
-      const id = chat.create(kind, data);
+      const id = chat.create(recipe, data);
       setTurns([...turns, { kind, id, index: 0, versions: [version] }]);
     }
   }
   action.current = (name, id) => {
     const source = turns.find((v) => v.id === id);
     if (!source) return;
+    const data = chat.read(id);
+    const recipe = source.versions[source.index].recipe;
     if (name === 'toggleFonts') {
-      if (source === latest) send(chat.read(id).fonts ? 'Hide fonts' : 'Show me fonts', source);
+      const prompt = data.fonts ? 'Hide fonts' : 'Show me fonts';
+      const result = local(prompt,recipe,data,'poster');
+      if (!result?.recipe) return;
+      if (source === latest) send(prompt,source,result);
       else {
-        const data = chat.read(id);
-        chat.update(id, { ...data, fonts: 1 - Number(data.fonts) });
+        chat.update(id,result.data,result.recipe);
+        const versions = source.versions.slice();
+        versions[source.index] = {...versions[source.index],data:result.data,recipe:result.recipe};
+        setTurns(turns.map(t => t === source ? {...t,versions} : t));
       }
       return;
     }
-    send(
-      name === 'planWinner'
-        ? 'Plan a day in ' + ranked(chat.read(id))[0].city
-        : 'Make a poster for this trip',
-      source,
-    );
+    const winner = name === 'planWinner';
+    const prompt = winner ? 'Plan a day in ' + ranked(data)[0].city : 'Make a poster for this trip';
+    send(prompt,source,interpret(prompt,winner ? 'trip' : 'day',data));
   };
   function change(t: Turn, to: number) {
     cancel();
     inform('');
     const versions = t.versions.slice();
     versions[t.index] = { ...versions[t.index], data: chat.read(t.id) };
-    chat.update(t.id, versions[to].data);
-    setTurns(turns.map((v) => (t === v ? { ...v, versions, index: to } : v)));
+    const recipe = versions[to].recipe;
+    chat.update(t.id, versions[to].data,recipe);
+    setTurns(turns.map((v) => (t === v ? { ...v, kind:family(recipe.parts[0]), versions, index: to } : v)));
     setMiss('');
   }
   function clear() {
@@ -362,7 +386,9 @@ function App() {
     setMiss('');
     composer.current?.focus();
   }
-  const follow = active
+  const follow = current && families(current).length > 1
+    ? families(current).map(k => suggestions[k][0])
+    : active
     ? suggestions[active].map((s, i) =>
         active === 'poster' && i === 2 && latest.versions[latest.index].data.motion
           ? 'Make it still'
@@ -385,6 +411,20 @@ function App() {
   }
   const [trace, setTrace] = useState('');
   const [state, setState] = useState('');
+  function surprise() {
+    if (model) return void submit('Invent a playful new challenge using two or three different tools that affect each other. Surprise me.');
+    const ideas = [
+      'A retro pink poster called Night Swim',
+      'Pick between pizza, sushi, dumplings or tacos',
+      'A 7 minute stretch timer',
+      'Plan my day in Milwaukee',
+      'Pick a getaway for nature',
+      'An animated wave poster called Blue Moon',
+      'Show fonts for Space Rodeo',
+    ];
+    const pool = ideas.filter((x) => interpret(x)?.kind !== active);
+    send(pool[Math.floor(Math.random() * pool.length)]);
+  }
   function inspect() {
     setTrace(
       JSON.stringify(
@@ -394,7 +434,7 @@ function App() {
       ),
     );
     setState(
-      JSON.stringify(Object.fromEntries(turns.map((t) => [t.id, chat.read(t.id)])), null, 2),
+      JSON.stringify(Object.fromEntries(turns.map((t) => [t.id, {...chat.read(t.id), recipe:t.versions[t.index].recipe}])), null, 2),
     );
     dialog.current?.showModal();
   }
@@ -407,15 +447,35 @@ function App() {
             Say <span>/</span> Play
           </strong>
         </div>
-        <nav>
+        <button className="new-chat" onClick={clear} aria-label="New chat" title="New chat">
+          <Plus size={19} /><span>New chat</span>
+        </button>
+        <nav aria-label="Example prompts" className="examples">
+          <h2>Try a prompt</h2>
+          {prompts.map(({ kind, Icon, label, short }) => (
+            <button
+              key={kind}
+              aria-label={label}
+              title={example(kind)}
+              aria-current={active === kind ? 'true' : undefined}
+              onClick={() => send(example(kind))}
+            >
+              <Icon size={20} />
+              <span>{label}</span>
+              <small>{short}</small>
+            </button>
+          ))}
+          <button className="surprise" aria-label="Surprise me" onClick={surprise}>
+            <Dices size={20} />
+            <span>{model ? 'Surprise me with Luna' : 'Surprise me'}</span>
+            <small>Surprise</small>
+          </button>
+        </nav>
+        <nav className="settings" aria-label="Display and help">
           <Typeface />
           <button onClick={inspect} aria-label="How it works" title="See A2UI messages">
-            <CodeXml size={18} />
+            <CodeXml size={20} />
             <span>How it works</span>
-          </button>
-          <button onClick={clear} aria-label="New chat" title="New chat">
-            <SquarePen size={18} />
-            <span>New chat</span>
           </button>
         </nav>
       </header>
@@ -454,8 +514,9 @@ function App() {
             const v = t.versions[t.index];
             return (
               <article key={t.id}>
-                <div key={v.prompt} className="ask">
-                  {v.prompt}
+                <div className="turn-heading">
+                  <div key={v.prompt} className="ask">{v.prompt}</div>
+                  <h1>{v.recipe.name || headings[t.kind]}</h1>
                 </div>
                 <Bubble turn={t} chat={chat} replay={replay[t.id] || 0} />
                 <div className="answer">
@@ -513,7 +574,7 @@ function App() {
                         title="Replay build"
                         aria-label="Replay build"
                         onClick={() => {
-                          chat.replay(t.id, t.kind);
+                          chat.replay(t.id);
                           rebuild((v) => ({ ...v, [t.id]: (v[t.id] || 0) + 1 }));
                         }}
                       >
@@ -582,41 +643,14 @@ function App() {
       </main>
       <footer>
         <div className="dock">
-          {latest && (
-            <div className="examples">
-              <button
-                className="surprise"
-                onClick={() => {
-                  const ideas = [
-                    'A retro pink poster called Night Swim',
-                    'Pick between pizza, sushi, dumplings or tacos',
-                    'A 7 minute stretch timer',
-                    'Plan my day in Milwaukee',
-                    'Pick a getaway for nature',
-                    'An animated wave poster called Blue Moon',
-                    'Show fonts for Space Rodeo',
-                  ];
-                  const pool = ideas.filter((x) => interpret(x)?.kind !== active);
-                  send(pool[Math.floor(Math.random() * pool.length)]);
-                }}
-              >
-                <Dices size={16} />
-                Surprise me
-              </button>
-              {prompts
-                .filter((o) => o.kind !== active)
-                .map(({ kind, Icon, label }) => (
-                  <button key={kind} onClick={() => send(example(kind))}>
-                    <Icon size={16} />
-                    {label}
-                    <ArrowUpRight size={14} />
-                  </button>
-                ))}
-            </div>
-          )}
-          <div className="composer">
+          <div className="composer" onKeyDown={(e) => {
+            if (menu && e.key === 'Escape') {
+              setMenu(false);
+              composer.current?.focus();
+            }
+          }}>
             {menu && (
-              <div className="menu">
+              <div className="menu" id="prompt-menu">
                 {options.map(({ kind, Icon, label }, i) => (
                   <button
                     key={kind}
@@ -637,6 +671,7 @@ function App() {
               title="Example prompts"
               aria-label="Example prompts"
               aria-expanded={menu}
+              aria-controls={menu ? 'prompt-menu' : undefined}
               onClick={() => {
                 setMenu(!menu);
                 select(0);
@@ -649,7 +684,7 @@ function App() {
               ref={composer}
               rows={1}
               maxLength={400}
-              placeholder={active ? 'Ask for a change…' : 'Try / for ideas…'}
+              placeholder={model ? 'Try a drawing wheel linked to a timer…' : active ? 'Ask for a change…' : 'Try / for ideas…'}
               aria-label="Message"
               value={text}
               onChange={(e) => {
@@ -708,7 +743,7 @@ function App() {
             {notice.includes('local matching')
               ? notice
               : model
-                ? 'Typed prompts use OpenAI'
+                ? 'Prompts and Surprise use OpenAI'
                 : 'Local rules'}{' '}
             <span>·</span> A2UI
           </div>
@@ -737,11 +772,24 @@ function App() {
           </p>
           {available && (
             <p>
-              Enable GPT-6 Luna below the composer to send typed requests and the current card data
-              to OpenAI through your local server. API usage is billed separately. Examples and
-              direct controls stay local.
+              With GPT-6 Luna on, typed prompts and Surprise me send your request and the current
+              card to OpenAI through the local server. API usage is billed separately. Try
+              “Spin for a band name and put the winner on a gig poster.” Each spin updates
+              the headline locally.
             </p>
           )}
+          <h3>Play a saved Luna mix</h3>
+          <div className="follow">
+            {saved.map(({id, prompt, plan}) => (
+              <button key={id} onClick={() => {
+                const result = compose(plan);
+                if (typeof result === 'string') return;
+                dialog.current?.close();
+                send(prompt, latest, result);
+              }}>{plan.name}</button>
+            ))}
+          </div>
+          <p>These examples run locally. Open Current card data to see each mix’s parts and connections.</p>
           <h3>Try a sequence</h3>
           <p>
             “Pick a getaway” → “Prioritize nature” → “Plan my day” → “An extra hour outside” → “Make

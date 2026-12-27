@@ -1,0 +1,161 @@
+[
+  {
+    "id": "movie",
+    "prompt": "Spin for a secret identity. Put the winner on an animated movie poster and a three-minute improv timer.",
+    "plan": {
+      "mode": "create",
+      "name": "Spin Reels of Fate",
+      "parts": [
+        "Artwork",
+        "PosterTools",
+        "Playback",
+        "Wheel",
+        "TimeDial",
+        "WheelControls",
+        "TimerControls"
+      ],
+      "links": ["wheelLabel", "wheelTitle"],
+      "reply": "Spin the wheel to give the poster a new star; use Playback to animate it.",
+      "changes": [
+        {
+          "field": "choices",
+          "value": "Disco Dentist|Haunted Barista|Ninja Librarian|Alien Mall Cop|Opera Pirate|Yodeling Spy"
+        },
+        {
+          "field": "minutes",
+          "value": "3"
+        },
+        {
+          "field": "label",
+          "value": "Disco Dentist"
+        },
+        {
+          "field": "title",
+          "value": "Disco Dentist"
+        },
+        {
+          "field": "subtitle",
+          "value": "ONE LAST HEIST"
+        },
+        {
+          "field": "line",
+          "value": "The tide turns."
+        },
+        {
+          "field": "from",
+          "value": "MIDNIGHT"
+        },
+        {
+          "field": "until",
+          "value": "MAYHEM"
+        },
+        {
+          "field": "face",
+          "value": "Anton"
+        },
+        {
+          "field": "palette",
+          "value": "Ember"
+        },
+        {
+          "field": "shape",
+          "value": "Orbit"
+        },
+        {
+          "field": "twist",
+          "value": "68"
+        },
+        {
+          "field": "density",
+          "value": "74"
+        },
+        {
+          "field": "speed",
+          "value": "2"
+        }
+      ]
+    }
+  },
+  {
+    "id": "gig",
+    "prompt": "Design gig poster roulette. Invent six strange band names, spin to headline the poster, and let me compare fonts.",
+    "plan": {
+      "mode": "create",
+      "name": "Oddband Poster Spin",
+      "parts": ["Artwork", "PosterTools", "Wheel", "WheelControls", "TypeSampler"],
+      "links": ["wheelTitle"],
+      "reply": "Spin for a strange band name, then compare poster fonts.",
+      "changes": [
+        {
+          "field": "title",
+          "value": "Moth Cathedral"
+        },
+        {
+          "field": "subtitle",
+          "value": "ONE NIGHT ONLY"
+        },
+        {
+          "field": "line",
+          "value": "NOISE AFTER DARK"
+        },
+        {
+          "field": "from",
+          "value": "9 PM"
+        },
+        {
+          "field": "until",
+          "value": "TIL LATE"
+        },
+        {
+          "field": "face",
+          "value": "Unbounded"
+        },
+        {
+          "field": "palette",
+          "value": "Ember"
+        },
+        {
+          "field": "shape",
+          "value": "Orbit"
+        },
+        {
+          "field": "twist",
+          "value": "68"
+        },
+        {
+          "field": "density",
+          "value": "73"
+        },
+        {
+          "field": "choices",
+          "value": "Moth Cathedral|Velvet Taxidermy|Feral Elevator|Laser Pigeon|The Damp Satellites|Gumshoe Nebula"
+        }
+      ]
+    }
+  },
+  {
+    "id": "draw",
+    "prompt": "Give me a five-minute drawing challenge. Spin a wheel of unusual subjects and put the winner on my countdown.",
+    "plan": {
+      "mode": "create",
+      "name": "Oddball Sketch Sprint",
+      "parts": ["Wheel", "WheelControls", "TimeDial", "TimerControls"],
+      "links": ["wheelLabel"],
+      "reply": "Spin for a subject, then press Start and draw until the countdown ends.",
+      "changes": [
+        {
+          "field": "choices",
+          "value": "Cloud dragon|Upside-down teapot|Mushroom taxi|Clockwork koi|Sleepy volcano|Moonlit mailbox"
+        },
+        {
+          "field": "minutes",
+          "value": "5"
+        },
+        {
+          "field": "label",
+          "value": "Sketch it"
+        }
+      ]
+    }
+  }
+]

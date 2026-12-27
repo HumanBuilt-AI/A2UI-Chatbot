@@ -1,5 +1,5 @@
 :root {
-  --body: 'Bricolage Grotesque Variable';
+  --body: 'Inter Variable';
   --display: var(--body);
   --ease: cubic-bezier(0.21, 0.8, 0.2, 1);
   font-family: var(--body), sans-serif;
@@ -27,8 +27,8 @@
   top: 100%;
   width: 260px;
   border-radius: 20px;
-  border: 1px solid #e7e6e2;
-  background: white;
+  border: 1px solid var(--raised);
+  background: var(--panel);
   padding: 10px;
   box-shadow: 0 8px 38px #0001;
   animation: arrive 0.26s var(--ease);
@@ -36,9 +36,9 @@
 .font-options small {
   display: block;
   margin: 8px 10px 9px;
-  font: 11px var(--mono);
+  font: 11px var(--body);
   text-transform: uppercase;
-  color: #666;
+  color: var(--muted);
 }
 .font-options button {
   display: flex;
@@ -48,13 +48,13 @@
   justify-content: space-between;
 }
 .font-options button:last-child {
-  background: white;
+  background: var(--panel);
 }
 .font-options button[aria-pressed='true'] {
-  background: #f1f0ec;
+  background: var(--raised);
 }
 .font-options svg {
-  color: #d9440c;
+  color: var(--orange);
 }
 .words {
   display: grid;
@@ -98,7 +98,7 @@
   font-size: 12px;
   gap: 6px;
   margin-left: auto;
-  color: #666;
+  color: var(--muted);
   padding: 8px;
 }
 .replay:hover {
@@ -110,50 +110,10 @@
 .replay svg {
   transition: transform 0.32s var(--ease);
 }
-.examples {
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.examples button {
-  flex: none;
-  padding: 10px 11px;
-}
-.examples button svg:last-child {
-  display: none;
-}
-.examples .surprise {
-  color: #fff;
-  background: #1a1919;
-}
-.examples .surprise svg {
-  display: block;
-  color: #ff8352;
-  transition: transform 0.5s var(--ease);
-  margin: 0;
-}
-.examples .surprise:hover svg {
-  transform: rotate(100deg);
-}
-.examples button:hover {
-  transform: translateY(-1px);
-}
-.examples .surprise:hover {
-  background: #343330;
-}
 .composer {
   transition:
     box-shadow 0.25s,
     border-color 0.25s;
-}
-.composer:focus-within {
-  box-shadow: 0 4px 23px #0000000f;
-}
-.send:not(:disabled) {
-  background: #ff642f;
-  color: black;
-}
-article {
-  animation: none;
 }
 .instrument {
   animation: unfold 0.56s var(--ease) both;
@@ -278,20 +238,6 @@ article {
     transform: none;
   }
 }
-.poster-type {
-  margin-left: auto;
-  border-radius: 9px;
-  width: 35px;
-  height: 29px;
-  background: #303030;
-}
-.tools .title .poster-type svg {
-  color: white;
-  display: block;
-}
-.poster-type[aria-expanded='true'] {
-  background: var(--accent);
-}
 .sampler {
   grid-column: 1/-1;
   container-type: inline-size;
@@ -397,7 +343,7 @@ article {
   container-type: inline-size;
 }
 .dial small {
-  font: 4cqw var(--mono);
+  font: 4cqw var(--body);
   letter-spacing: 0.12em;
 }
 .dial strong {
@@ -464,22 +410,8 @@ article {
   display: block;
 }
 @media (max-width: 615px) {
-  .font-picker {
-    position: static;
-  }
-  .font-options {
-    right: 14px;
-    top: 54px;
-  }
   .replay span {
     display: none;
-  }
-  .poster .assembling {
-    grid-row: 1/4;
-    min-height: 174px;
-  }
-  .poster:has(.assembling) {
-    padding-bottom: 140px;
   }
   .trip .assembling {
     min-height: 245px;
@@ -489,12 +421,6 @@ article {
   }
   .title {
     gap: 4px;
-  }
-  .tools .title {
-    font-size: 15px;
-  }
-  .poster-type {
-    width: 27px;
   }
   .timer,
   .instrument.wheel {
@@ -515,33 +441,11 @@ article {
   .side {
     gap: 11px;
   }
-  .below {
-    gap: 2px;
-  }
-  .menu {
-    max-height: 55dvh;
-    overflow: auto;
-  }
-  .examples {
-    mask: linear-gradient(to right, black 94%, transparent);
-    padding-right: 15px;
-  }
-}
-@media (max-width: 360px) {
-  .tools .title {
-    font-size: 13px;
-  }
-  .poster-type {
-    width: 23px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .replay {
     display: none;
   }
-}
-#root {
-  grid-template-columns: minmax(0, 1fr);
 }
 :root {
   letter-spacing: -0.01em;
@@ -550,24 +454,11 @@ article {
 .brand strong {
   letter-spacing: -0.035em;
 }
-.examples button svg:first-child {
-  display: block;
-  margin: 0;
-}
-.examples button svg:only-child {
-  color: inherit;
-}
-.examples .surprise svg:only-child {
-  color: #ff8053;
-}
-.font-picker > button:last-child {
-  background: transparent;
-}
 .model-toggle {
   display: inline-flex;
   gap: 5px;
   align-items: center;
-  color: #303030;
+  color: var(--text);
   font-weight: 600;
 }
 .model-toggle i {
@@ -633,7 +524,7 @@ article {
   border-radius: 6px;
 }
 .model-toggle:hover {
-  background: #eae9e7;
+  background: var(--raised);
 }
 .model-toggle[aria-pressed='true'] {
   color: #257245;

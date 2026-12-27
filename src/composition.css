@@ -1,0 +1,71 @@
+.instrument.mix {
+  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
+}
+.lineup {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gutter);
+}
+.lineup.poster {
+  grid-template-columns: 47% minmax(0, 1fr);
+}
+.lineup.solo {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lineup :is(.picking, .wheel-graphic) {
+  --accent: #d6b4ff;
+}
+.lineup :is(.rank, .pad) {
+  --accent: #bafa52;
+}
+.lineup :is(.stops, .schedule) {
+  --accent: #ffcc3e;
+}
+.lineup :is(.wheel-graphic, .dial, .print, .pad) {
+  justify-self: center;
+  align-self: center;
+  max-width: min(360px, 39cqw);
+}
+.lineup.poster .print {
+  max-width: none;
+}
+.lineup .dial span {
+  max-width: 60%;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 615px) {
+  .lineup.poster {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .lineup:not(.poster) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lineup:not(.poster) .print {
+    grid-column: auto;
+  }
+  .lineup :is(.print, .dial, .wheel-graphic, .pad) {
+    max-width: 100%;
+  }
+  .lineup:has(.wheel-graphic):has(.dial) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 616px) {
+  .lineup:has(.wheel-graphic):has(.dial) :is(.dial, .wheel-graphic) {
+    max-width: min(39cqw, clamp(245px, calc(100dvh - 658px), 360px));
+  }
+  .mix .side {
+    padding: clamp(14px, 2cqw, 22px);
+    gap: 10px;
+  }
+  .mix .choices button {
+    font-size: clamp(14px, 1.6cqw, 16px);
+    padding: 6px 10px;
+  }
+  .mix .picking .title {
+    font-size: clamp(24px, 3.4cqw, 32px);
+  }
+}

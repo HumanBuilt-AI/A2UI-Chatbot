@@ -1,0 +1,15 @@
+{
+  "mode": "create",
+  "name": "Odd Job Countdown",
+  "parts": ["Wheel", "TimeDial", "WheelControls", "TimerControls"],
+  "links": ["wheelLabel"],
+  "reply": "Spin for a bizarre role, then press Start and improvise until the timer ends.",
+  "changes": [
+    {
+      "field": "choices",
+      "value": "Moth lawyer|Soup oracle|Fog gardener|Moon courier|Goblin usher"
+    },
+    { "field": "minutes", "value": "7" },
+    { "field": "label", "value": "Odd job" }
+  ]
+}

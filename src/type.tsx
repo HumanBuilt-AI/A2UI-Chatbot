@@ -1,5 +1,6 @@
 import { Check, CaseSensitive, X } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
+import '@fontsource-variable/inter';
 import '@fontsource-variable/space-grotesk';
 import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/fraunces';
@@ -16,12 +17,12 @@ export function displayFont(i: number) {
   const { family, weight } = faces[i];
   return weight + ' 104px "' + family + '"';
 }
-const themes = ['Bricolage Grotesque', 'Space Grotesk', 'Fraunces', 'DM Sans'];
+const themes = ['Inter', 'Bricolage Grotesque', 'Space Grotesk', 'Fraunces', 'DM Sans'];
 export function Typeface() {
   const [open, toggle] = useState(false);
   const [active, choose] = useState(() => {
     try {
-      return themes.find((n) => n === localStorage.getItem('sayplay-font')) ?? themes[0];
+      return themes.find((n) => n === localStorage.getItem('sayplay-dashboard-font')) ?? themes[0];
     } catch {
       return themes[0];
     }
@@ -29,13 +30,11 @@ export function Typeface() {
   const target = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = document.documentElement;
-    root.style.setProperty(
-      '--body',
-      '"' + (active === 'Fraunces' ? 'DM Sans' : active) + ' Variable"',
-    );
+    const body = active === 'Fraunces' ? 'DM Sans' : active;
+    root.style.setProperty('--body', '"' + body + ' Variable"');
     root.style.setProperty('--display', '"' + active + ' Variable"');
     try {
-      localStorage.setItem('sayplay-font', active);
+      localStorage.setItem('sayplay-dashboard-font', active);
     } catch {}
   }, [active]);
   useEffect(() => {
@@ -62,7 +61,7 @@ export function Typeface() {
     >
       <button aria-label="Interface fonts" aria-expanded={open} onClick={() => toggle(!open)}>
         <CaseSensitive size={22} />
-        <span>Type</span>
+        <span>Interface fonts</span>
       </button>
       {open && (
         <div className="font-options">
@@ -121,7 +120,7 @@ export function TypeSampler({ props: p }: { props: SpecimenProps }) {
                 fontFamily: '"' + family + '"',
                 fontWeight: weight,
                 fontSize:
-                  'min(' +
+                  'clamp(13px, ' +
                   Math.min(6, (i < 2 ? 49 : 41) / Math.max(1, p.title.length)) +
                   'cqw, 28px)',
               }}

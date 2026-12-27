@@ -1,4 +1,4 @@
-import { createContext, useContext, useRef, useEffect, useState, type PointerEvent } from 'react';
+import { memo, createContext, useContext, useRef, useEffect, useState, type PointerEvent } from 'react';
 import {
   CaseSensitive,
   Play,
@@ -6,10 +6,6 @@ import {
   Download,
   Shuffle,
   Check,
-  Orbit,
-  Waves,
-  Flower,
-  SlidersHorizontal,
 } from 'lucide-react';
 import { clamp, palettes, shapes, remix, type Data } from './model';
 
@@ -21,6 +17,7 @@ type Art = {
   motion: number;
   playing: number;
   speed: number;
+  series: string;
   title: string;
   subtitle: string;
   line: string;
@@ -50,9 +47,9 @@ function paint(c: HTMLCanvasElement, p: Art, phase = 0, progress = 1) {
     g.font = size + 'px "Space Mono"';
     g.textAlign = align;
     g.fillStyle = ink;
-    g.fillText(t, x, y);
+    g.fillText(t, x, y, x === 19 ? 125 : 150);
   }
-  type(p.line === 'DAY TRIP' ? 'TRAVEL SERIES' : 'SOUND SERIES', 19, 24, 11);
+  type(p.line === 'DAY TRIP' ? 'TRAVEL SERIES' : p.series, 19, 24, 11);
   type('Nº  01', 381, 24, 11, 'right');
   g.font = displayFont(p.face);
   g.textAlign = 'left';
@@ -216,6 +213,63 @@ export function Artwork({ props: p }: { props: Controls }) {
   );
 }
 
+/** A small line study for each of the three generators. */
+const ShapeStudy = memo(function ShapeStudy({ index }: { index: number }) {
+  return (
+    <svg viewBox="-50 -29 100 58" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden>
+      {Array.from({ length: index === 0 ? 18 : 10 }, (_, i) => {
+        if (!index)
+          return <ellipse key={i} rx="25" ry="10" transform={'scale(1.45 1) rotate(' + i * 10 + ')'} />;
+        if (index === 1)
+          return <path key={i} d={`M-42 ${-5 + i * 3} C-10 ${-57 + i * 3}, 10 ${57 - i * 3}, 42 ${5 - i * 3}`} />;
+        const points = Array.from({ length: 121 }, (_, j) => {
+          const a = (j * Math.PI) / 60;
+          const r = (5 + i * 1.85) * (1 + 0.22 * Math.cos(6 * a + i * 0.28));
+          return (r * Math.cos(a) * 1.18).toFixed(2) + ',' + (r * Math.sin(a)).toFixed(2);
+        });
+        return <polygon key={i} points={points.join(' ')} />;
+      })}
+    </svg>
+  );
+});
+
+function Gauge({ name, value, change }: {
+  name: 'twist' | 'density';
+  value: number;
+  change: (value: number) => void;
+}) {
+  const twist = name === 'twist';
+  const unit = twist ? '°' : '%';
+  return (
+    <label className={'gauge ' + name} title={'Drag horizontally to adjust ' + name}>
+      <span>{twist ? 'Twist' : 'Density'}</span>
+      <output>{value}<small>{unit}</small></output>
+      <svg aria-hidden viewBox="0 0 180 66" preserveAspectRatio="none">
+        {twist ? (
+          <g transform="translate(90 65) scale(1.12 .88)">
+            {Array.from({ length: 51 }, (_, i) => (
+              <path key={i} d={i % 5 ? 'M0 -71v10' : 'M0 -71v18'}
+                transform={'rotate(' + (i * 3.2 - 80) + ')'}
+                stroke={i * 2 <= value ? 'var(--orange)' : '#545457'}
+                strokeWidth="2.3" />
+            ))}
+            <path d="M-3 0L-1 -54Q0 -57 1 -54L3 0Z" fill="white"
+              transform={'rotate(' + (value * 1.6 - 80) + ')'} />
+          </g>
+        ) : (
+          Array.from({ length: 25 }, (_, i) => (
+            <rect key={i} x={i * 7.2 + 1} y={51 - i * 1.9} width="5.2" height="65" rx="2.6"
+              fill={i * 4 < value ? 'hsl(' + (37 - i * 2.65) + ' 100% 60%)' : '#38383b'} />
+          ))
+        )}
+      </svg>
+      <input type="range" min="0" max="100" aria-label={name} value={value}
+        aria-valuetext={value + (twist ? ' degrees' : ' percent')}
+        onChange={(e) => change(+e.target.value)} />
+    </label>
+  );
+}
+
 export function PosterTools({ props: p }: { props: Controls & { action: () => void } }) {
   const [saved, setSaved] = useState(false);
   const phase = useContext(Phase);
@@ -242,28 +296,16 @@ export function PosterTools({ props: p }: { props: Controls & { action: () => vo
   }
   return (
     <div className="tools">
-      <div className="title">
-        <SlidersHorizontal size={18} />
-        Poster mixer
-        <button
-          className="poster-type"
-          aria-label="Poster fonts"
-          title="Poster fonts"
-          aria-expanded={!!p.fonts}
-          onClick={() => p.action()}
-        >
-          <CaseSensitive size={21} />
-        </button>
-      </div>
-      <div className="seg">
-        {[Orbit, Waves, Flower].map((Icon, i) => (
-          <button key={i} aria-pressed={p.shape === i} onClick={() => p.setShape(i)}>
-            <Icon size={16} />
-            {shapes[i]}
+      <div className="seg" role="group" aria-label="Poster shape">
+        {shapes.map((shape, i) => (
+          <button key={shape} aria-pressed={p.shape === i} onClick={() => p.setShape(i)}>
+            <ShapeStudy index={i} />
+            {shape}
           </button>
         ))}
       </div>
-      <div className="colors">
+      <div className="colors" role="group" aria-label="Color palette">
+        <div>Palette<small>{palettes[p.palette][0]}</small></div>
         {palettes.map(([name, a, b, c], i) => (
           <button
             title={name}
@@ -272,44 +314,24 @@ export function PosterTools({ props: p }: { props: Controls & { action: () => vo
             key={name}
             onClick={() => p.setPalette(i)}
           >
-            <span style={{ background: 'linear-gradient(120deg,' + [a, b, c].join(',') + ')' }} />
+            <span style={{ background: 'linear-gradient(130deg,' + [a, b, c].join(',') + ')' }}>
+              {i === p.palette && <Check size={19} strokeWidth={3} />}
+            </span>
           </button>
         ))}
       </div>
-      {(['twist', 'density'] as const).map((key, i) => (
-        <label key={key} className="slider">
-          <span>
-            {key}
-            <output>
-              {p[key]}
-              {i ? '%' : '°'}
-            </output>
-          </span>
-          <input
-            type="range"
-            aria-label={key}
-            value={p[key]}
-            onChange={(e) => (i ? p.setDensity : p.setTwist)(+e.target.value)}
-            style={{
-              background:
-                'linear-gradient(to right, var(--accent) ' +
-                p[key] +
-                '%, #414141 0) center / 100% 5px no-repeat',
-            }}
-          />
-        </label>
-      ))}
+      <Gauge name="twist" value={p.twist} change={p.setTwist} />
+      <Gauge name="density" value={p.density} change={p.setDensity} />
       <div className="actions">
-        <button
-          onClick={shuffle}
-          className="shuffle"
-          aria-label="Shuffle poster"
-          title="Shuffle poster"
-        >
-          <Shuffle size={19} />
+        <button className="poster-type" aria-label="Poster fonts" title="Edit title and fonts"
+          aria-expanded={!!p.fonts} onClick={() => p.action()}>
+          <CaseSensitive size={26} />
+        </button>
+        <button onClick={shuffle} className="shuffle" aria-label="Shuffle poster" title="Shuffle poster">
+          <Shuffle size={21} />
         </button>
         <button className="primary" onClick={save}>
-          {saved ? <Check size={17} /> : <Download size={17} />}
+          {saved ? <Check size={19} /> : <Download size={19} />}
           {saved ? 'Saved' : p.motion ? 'Save frame' : 'Save poster'}
         </button>
       </div>

@@ -2,7 +2,6 @@ import { useState, type PointerEvent } from 'react';
 import {
   ArrowUpRight,
   ArrowRight,
-  Compass,
   Sun,
   Minus,
   Plus,
@@ -94,10 +93,7 @@ export function Ranking({ props: p }: { props: Weights & { action: () => void } 
   const order = ranked({ w0: p.w0, w1: p.w1, w2: p.w2 });
   return (
     <div className="rank">
-      <div className="title">
-        <Compass size={20} />
-        Weekend picks
-      </div>
+      <div className="title">City ranking</div>
       <div className="rankings" aria-live="polite">
         {cities.map((c, index) => {
           const i = order.findIndex((v) => v.i === index);
@@ -116,7 +112,7 @@ export function Ranking({ props: p }: { props: Weights & { action: () => void } 
                 className="ticks"
                 style={{
                   background:
-                    'linear-gradient(to right,currentColor ' + order[i].score + '%, #373737 0)',
+                    'linear-gradient(to right,currentColor ' + order[i].score + '%, #424245 0)',
                 }}
               />
             </div>

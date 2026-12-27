@@ -14,7 +14,7 @@ A prompt can give you a poster with knobs to turn, a triangle that ranks weekend
 4. Type **Animate it**. The renderer adds a playback strip to the existing card. Pause on your favorite frame and save a 1600 × 2000 PNG. With reduced motion enabled, press Play to start.
 5. Type **undo** or use the version arrows. Open **How it works** for the current data and A2UI message history.
 
-Try “Show fonts for Night Swim” to compare Anton, Fraunces, Unbounded and Monoton. Click **Aa** in a poster to edit its title. The separate **Type** menu in the header switches interface typography. Try “Give me 12 minutes to focus” for a draggable timer or “Choose between tacos, pizza or sushi” for an editable wheel. **Surprise me** picks an example from another category.
+Try “Show fonts for Night Swim” to compare Anton, Fraunces, Unbounded and Monoton. Click **Aa** in a poster to edit its title. The **Interface fonts** menu switches the dark interface from its default, Inter. Drag horizontally across Twist or Density, or focus either control and use the arrow keys. Try “Give me 12 minutes to focus” for a draggable timer or “Choose between tacos, pizza or sushi” for an editable wheel. **Surprise me** picks another local example when Luna is off. With Luna on, it asks for a new connected challenge.
 
 Type `/` or tap the plus button for example prompts. A new chat clears the view. You can restore the last chat from the empty screen. Reloading the page resets the demo.
 
@@ -33,15 +33,29 @@ Open [localhost:5178](http://127.0.0.1:5178). No API key or backend is required.
 - `npm run preview` serves the production build.
 - `npm test` runs Playwright with local Chrome. Keep the dev server running in another terminal. Set `URL` to test a different address, `BROWSER=chromium` to use an installed Playwright Chromium or `OUTPUT_DIR` to change the screenshot folder.
 
+## Play a saved Luna mix
+
+Open **How it works** and choose a mix, or open a link with the dev server running. These use saved plans and run without a key.
+
+- [Spin Reels of Fate](http://127.0.0.1:5178/?mix=movie) combines an identity wheel, a three-minute improv round and an animated movie poster. Each spin changes the star and the countdown label. This example combines a live plan and its follow-up with the timer adjustment and final winner from the demo.
+- [Oddband Poster Spin](http://127.0.0.1:5178/?mix=gig) spins up a band name and puts it on the print and four type specimens.
+- [Oddball Sketch Sprint](http://127.0.0.1:5178/?mix=draw) gives you a new drawing subject on the timer. Press Start when you’re ready.
+
 ## Optional GPT-6 Luna mode
 
 1. Save an OpenAI project key as `OPENAI_API_KEY` in a local `.env.local` file beside `package.json`. Keep it out of source control. Use the server variable without a `VITE_` prefix.
 2. Restart the local server and select **Enable GPT-6 Luna** below the composer.
 3. Type “Plan a relaxed day in Kyoto with gardens and a long lunch.” The planner can use a custom location and four suggested stops. Always verify opening hours and travel times.
 
-The opt-in switch resets on reload. When enabled, typed requests and current card values go through [the local server](vite.config.mjs) to OpenAI's Responses API. This uses separately billed API credits. Clickable examples, direct manipulation, undo and redo stay local. A small structured response selects a supported card and proposes changes. [The client](src/plan.ts) checks the result before rendering. On API failure a notice appears and local matching takes over.
+The opt-in switch resets on reload. When enabled, typed requests, Surprise me and current card values go through [the local server](vite.config.mjs) to OpenAI's Responses API. This uses separately billed API credits. The five category shortcuts, saved mixes, direct manipulation, undo and redo stay local. Luna returns an ordered part list, connections and field changes. [The client](src/plan.ts) validates these against [the catalog](src/catalog.ts) and compiles them into one A2UI surface. On API failure a notice appears and local matching takes over.
 
-The API adapter is intended for local development and preview on loopback only. Static hosting of `dist/` supports the offline experience. A public model-backed deployment would need its own authenticated server with per-user usage controls. Browser tests intercept the model endpoint and use a fixture.
+The API adapter is intended for local development and preview on loopback only. Static hosting of `dist/` supports the offline experience. A public model-backed deployment would need its own authenticated server with per-user usage controls. Browser tests intercept the model endpoint and use fixtures. Run `npm run test:composition` to exercise all five connections, layout changes, undo, mobile layout, reduced motion and invalid responses.
+
+### What Luna can compose
+
+Luna can use each of the twelve parts once per surface. The renderer arranges them in responsive rows and supplies required controls. Wheel results can update the poster title, timer label or duration. The top-ranked city can change the poster title or itinerary. Incompatible connections and competing writers are rejected. The renderer owns every action and data path. The model cannot supply executable code.
+
+Try “Give me a two-minute improv wheel of secret identities. Show the result on my timer.” Spin and adjust the dial, then ask “Keep my changes and add an animated movie poster starring the winner.” Open **How it works** to inspect the active recipe, live data and A2UI messages.
 
 ## What runs where
 

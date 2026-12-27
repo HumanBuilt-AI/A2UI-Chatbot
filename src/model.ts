@@ -47,10 +47,11 @@ export function ranked(d: Data) {
 }
 export const defaults: Record<Kind, Data> = {
   timer: { seconds: 720, left: 720, end: 0, label: 'Focus' },
-  wheel: { choices: 'Tacos|Sushi|Pizza|Ramen', angle: 0, until: 0 },
+  wheel: { choices: 'Tacos|Sushi|Pizza|Ramen', angle: 0, spinUntil: 0, minuteMode: 0 },
   poster: {
     face: 0,
     fonts: 0,
+    series: 'SOUND SERIES',
     title: 'After Hours',
     subtitle: 'LATE NIGHT',
     line: 'DJ SET',
@@ -92,11 +93,19 @@ export function remix(d: Data) {
     density: rand(70) + 20,
   };
 }
+export function minutes(value: string) {
+  const n = Number(value.match(/^(\d{1,2})(?:\s*min(?:utes?)?)?$/i)?.[1]);
+  return n >= 1 && n <= 60 ? n : 0;
+}
+export function wheelWinner(choices: string, angle: number) {
+  const items = choices.split('|');
+  return items[Math.round(((360 - (angle % 360)) * items.length) / 360) % items.length];
+}
 export type Result = { kind: Kind; data: Data; edit: boolean; reply: string };
 const tips = {
   timer: 'Drag the outer ring to set the minutes, then press Start.',
   wheel: 'Add your own choices, then give the wheel a spin.',
-  poster: 'Drag the artwork to reshape it, or tell me what to change.',
+  poster: 'Drag the artwork or ask for a change.',
   trip: 'Drag the dot toward what matters most. Watch the cities trade places.',
   day: 'Slide the dividers to stretch a stop. The rest of your day adjusts.',
 };
@@ -194,7 +203,7 @@ export function interpret(input: string, prev?: Kind, live?: Data): Result | und
     changed = false;
   const reset = /\b(reset|start over|original)\b/.test(q);
   if (reset && edit && kind === 'wheel')
-    return { kind, edit, data: { ...data, angle: 0, until: 0 }, reply: 'Ready to spin again.' };
+    return { kind, edit, data: { ...data, angle: 0, spinUntil: 0 }, reply: 'Ready to spin again.' };
   if (reset && edit && kind === 'timer')
     return {
       kind,
@@ -236,16 +245,16 @@ export function interpret(input: string, prev?: Kind, live?: Data): Result | und
     }
   } else if (kind === 'wheel') {
     if (choices && choices.length > 1)
-      Object.assign(data, { choices: choices.join('|'), angle: 0, until: 0 });
+      Object.assign(data, { choices: choices.join('|'), angle: 0, spinUntil: 0 });
     else if (edit && /^add /.test(q)) {
       const label = input.slice(4).trim().replaceAll('|', '').slice(0, 20);
       if (!label || String(data.choices).split('|').length >= 8) return;
-      Object.assign(data, { choices: data.choices + '|' + label, angle: 0, until: 0 });
+      Object.assign(data, { choices: data.choices + '|' + label, angle: 0, spinUntil: 0 });
     } else if (edit && /spin|pick|choose/.test(q)) {
       const n = String(data.choices).split('|').length;
       data.angle =
         (Math.ceil(+data.angle / 360) + 5) * 360 - (Math.floor(Math.random() * n) * 360) / n;
-      data.until = Date.now() + (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1900);
+      data.spinUntil = Date.now() + (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1900);
       reply = 'The option under the pointer wins.';
     }
   } else if (kind === 'poster') {

@@ -6,7 +6,8 @@
     "dev": "vite --port 5178 --strictPort",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node test.mjs"
+    "test": "node test.mjs",
+    "test:composition": "node tests/composition.mjs"
   },
   "dependencies": {
     "@a2ui/react": "0.15.0",
@@ -14,6 +15,7 @@
     "@fontsource-variable/bricolage-grotesque": "^6.0.1",
     "@fontsource-variable/dm-sans": "^6.0.0",
     "@fontsource-variable/fraunces": "^6.0.1",
+    "@fontsource-variable/inter": "^6.0.1",
     "@fontsource-variable/space-grotesk": "^6.0.1",
     "@fontsource-variable/unbounded": "^6.0.1",
     "@fontsource/anton": "^6.0.1",

@@ -1,6 +1,6 @@
 import { useState, useEffect, type PointerEvent } from 'react';
 import { Pause, Play, RotateCcw, Plus, ArrowUpRight, Minus, X } from 'lucide-react';
-import { clamp } from './model';
+import { clamp, wheelWinner, minutes } from './model';
 
 type Bound<K extends string> = Record<K, number> &
   Record<`set${Capitalize<K>}`, (v: number) => void>;
@@ -109,7 +109,7 @@ export function TimerControls({ props: p }: { props: Timer }) {
   const running = !!(p.end && left);
   return (
     <div className="side timing">
-      <div className="title">Focus timer</div>
+      <div className="title">Set duration</div>
       <div className="preset">
         {[5, 10, 15, 25, 30, 45].map((v) => (
           <button key={v} aria-pressed={v * 60 === p.seconds} onClick={() => reset(p, v * 60)}>
@@ -125,7 +125,7 @@ export function TimerControls({ props: p }: { props: Timer }) {
         >
           <Minus />
         </button>
-        {p.seconds / 60} minutes
+        {p.seconds / 60} {p.seconds === 60 ? 'minute' : 'minutes'}
         <button
           aria-label="One minute more"
           disabled={p.seconds >= 3600}
@@ -164,15 +164,15 @@ const swatches = [
   '#f5efde',
   '#bade45',
 ];
-type Choices = Bound<'angle' | 'until'> & { choices: string; setChoices: (v: string) => void };
+type Choices = Bound<'angle' | 'spinUntil'> & { minuteMode: number; choices: string; setChoices: (v: string) => void };
 function useSpin(p: Choices) {
   const [done, setDone] = useState(0);
   useEffect(() => {
-    if (!p.until) return;
-    const id = setTimeout(() => setDone(p.until), Math.max(0, p.until - Date.now()));
+    if (!p.spinUntil) return;
+    const id = setTimeout(() => setDone(p.spinUntil), Math.max(0, p.spinUntil - Date.now()));
     return () => clearTimeout(id);
-  }, [p.until]);
-  return p.until > done && p.until > Date.now();
+  }, [p.spinUntil]);
+  return p.spinUntil > done && p.spinUntil > Date.now();
 }
 export function Wheel({ props: p }: { props: Choices }) {
   const items = p.choices.split('|'),
@@ -184,7 +184,7 @@ export function Wheel({ props: p }: { props: Choices }) {
           className="disc"
           style={{
             transform: 'rotate(' + p.angle + 'deg)',
-            transitionDuration: p.until ? '1.9s' : '0s',
+            transitionDuration: p.spinUntil ? '1.9s' : '0s',
           }}
         >
           {items.map((name, i) => {
@@ -229,10 +229,11 @@ export function Wheel({ props: p }: { props: Choices }) {
 export function WheelControls({ props: p }: { props: Choices }) {
   const [text, setText] = useState('');
   const spinning = useSpin(p);
+  const valid = !!text.trim() && (!p.minuteMode || !!minutes(text.trim()));
   const items = p.choices.split('|');
-  const winner = items[Math.round(((360 - (p.angle % 360)) * items.length) / 360) % items.length];
+  const winner = wheelWinner(p.choices, p.angle);
   function change(next: string[]) {
-    p.setUntil(0);
+    p.setSpinUntil(0);
     p.setAngle(0);
     p.setChoices(next.join('|'));
   }
@@ -259,7 +260,7 @@ export function WheelControls({ props: p }: { props: Choices }) {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!spinning && text.trim()) {
+            if (!spinning && valid) {
               change([...items, text.trim()]);
               setText('');
             }
@@ -268,11 +269,12 @@ export function WheelControls({ props: p }: { props: Choices }) {
           <input
             aria-label="Add choice"
             maxLength={20}
-            placeholder="Add an option"
+            placeholder={p.minuteMode ? 'Add 1–60 minutes' : 'Add an option'}
+            inputMode={p.minuteMode ? 'numeric' : 'text'}
             value={text}
             onChange={(e) => setText(e.target.value.replaceAll('|', ''))}
           />
-          <button aria-label="Add option" disabled={spinning || !text.trim()}>
+          <button aria-label="Add option" disabled={spinning || !valid}>
             <ArrowUpRight size={18} />
           </button>
         </form>
@@ -282,7 +284,7 @@ export function WheelControls({ props: p }: { props: Choices }) {
         disabled={spinning}
         onClick={() => {
           const index = Math.floor(Math.random() * items.length);
-          p.setUntil(
+          p.setSpinUntil(
             Date.now() + (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1900),
           );
           p.setAngle((Math.ceil(p.angle / 360) + 5) * 360 - (index * 360) / items.length);
